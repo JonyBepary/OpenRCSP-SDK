@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run SDK unit tests
+        run: python -m unittest discover -s openrcsp_sdk/tests -t . -v
+      - name: Verify CLI help
+        run: python -m openrcsp_sdk.cli --help

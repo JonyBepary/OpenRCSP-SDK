@@ -1,0 +1,153 @@
+"""Pure state/push decoding for the Hoco RCSP daemon (no I/O, unit-testable).
+
+Kept separate from `daemon.py` so the protocol logic can be tested without
+BlueZ, D-Bus or hardware.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from typing import Dict, List, Optional
+
+from .protocol import (
+    ATTR_CURRENT_NOISE_MODE,
+    ATTR_EQ,
+    ATTR_EQ_PRESET,
+    ATTR_VOLUME,
+    Attr,
+    EqValue,
+    VoiceMode,
+)
+
+#: ADV LTV types that carry the battery byte (AttrAndFunCode.ADV_TYPE_*)
+ADV_TYPE_BATTERY = 0
+
+
+@dataclasses.dataclass
+class DeviceState:
+    connected: bool = False
+    device_name: str = "HOCO EQ34 Plus ANC"
+    battery: int = 0
+    charging: bool = False
+    anc_mode: int = 0
+    anc_level: int = 0
+    anc_max: int = 0
+    eq_preset: int = 0
+    eq_gains: List[int] = dataclasses.field(default_factory=list)
+    eq_freqs: List[int] = dataclasses.field(default_factory=list)
+    volume: int = 0
+
+    def as_dbus(self) -> Dict[str, object]:
+        return {
+            "Connected": self.connected,
+            "DeviceName": self.device_name,
+            "Battery": self.battery,
+            "Charging": self.charging,
+            "AncMode": self.anc_mode,
+            "AncLevel": self.anc_level,
+            "AncMax": self.anc_max,
+            "EqPreset": self.eq_preset,
+            "EqGains": list(self.eq_gains),
+            "EqFreqs": list(self.eq_freqs),
+            "Volume": self.volume,
+        }
+
+
+def clamp_battery(byte: int) -> int:
+    """Battery byte: bit7 = charging, bits 0..6 = percent (clamped to 100)."""
+    return min(100, byte & 0x7F)
+
+
+def is_charging(byte: int) -> bool:
+    return bool(byte & 0x80)
+
+
+def parse_adv_push(payload: bytes) -> Dict[str, object]:
+    """Decode a `0xC2 NotifyAdvInfo` payload into state changes.
+
+    The payload is an LTV stream (`[len][type][data…]`, len counts the type
+    byte).  ADV type 0 is the battery entry.  Older/other layouts simply end
+    with the battery byte, so fall back to the last byte.
+    """
+    changes: Dict[str, object] = {}
+    if not payload:
+        return changes
+
+    i = 0
+    while i + 2 <= len(payload):
+        length = payload[i]
+        if length < 1 or i + 1 + length > len(payload):
+            break
+        atype = payload[i + 1]
+        data = payload[i + 2 : i + 1 + length]
+        if atype == ADV_TYPE_BATTERY and data:
+            changes["Battery"] = clamp_battery(data[0])
+            changes["Charging"] = is_charging(data[0])
+            break
+        i += 1 + length
+
+    if "Battery" not in changes:
+        last = payload[-1]
+        changes["Battery"] = clamp_battery(last)
+        changes["Charging"] = is_charging(last)
+    return changes
+
+
+def clamp_anc_level(level: int, anc_max: int) -> int:
+    """Levels are 0..max; max == 0 means the device exposes no level control."""
+    if anc_max <= 0:
+        return 0
+    return max(0, min(int(level), int(anc_max)))
+
+
+def parse_eq_freqs(payload: bytes) -> List[int]:
+    """Optional helper: band centres from an EQ preset payload (attr 12)."""
+    from .protocol import EqPreset
+
+    return EqPreset.decode(payload).freqs
+
+
+def state_changes_from_attrs(attrs: List[Attr]) -> Dict[str, object]:
+    """Map attribute TLVs (from 0x07 replies or 0x09 echoes) to state changes."""
+    changes: Dict[str, object] = {}
+    for attr in attrs:
+        if attr.type == ATTR_CURRENT_NOISE_MODE and len(attr.data) == 9:
+            vm = VoiceMode.decode(attr.data)
+            changes["AncMode"] = vm.mode
+            changes["AncMax"] = max(vm.left_max, vm.right_max)
+            changes["AncLevel"] = clamp_anc_level(
+                max(vm.left_cur, vm.right_cur), changes["AncMax"]  # type: ignore[arg-type]
+            )
+        elif attr.type == ATTR_EQ and attr.data:
+            try:
+                value = EqValue.decode(attr.data)
+                changes["EqPreset"] = value.mode
+                changes["EqGains"] = list(value.gains)
+            except ValueError:
+                pass
+        elif attr.type == ATTR_EQ_PRESET and attr.data:
+            from .protocol import EqPreset
+
+            try:
+                preset = EqPreset.decode(attr.data)
+                if preset.freqs:
+                    changes["EqFreqs"] = list(preset.freqs)
+            except ValueError:
+                pass
+        elif attr.type == ATTR_VOLUME and attr.data:
+            changes["Volume"] = int(attr.data[0])
+    return changes
+
+
+def build_voice_mode(state: DeviceState, *, mode: Optional[int] = None,
+                     level: Optional[int] = None) -> VoiceMode:
+    """Compose a VoiceMode, preserving max values (PROTOCOL.md §5.6)."""
+    anc_max = max(0, int(state.anc_max))
+    lvl = clamp_anc_level(state.anc_level if level is None else level, anc_max)
+    return VoiceMode(
+        mode=int(state.anc_mode if mode is None else mode),
+        left_max=anc_max,
+        right_max=anc_max,
+        left_cur=lvl,
+        right_cur=lvl,
+    )

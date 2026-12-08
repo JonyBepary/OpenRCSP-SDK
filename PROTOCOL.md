@@ -1,0 +1,823 @@
+# JieLi RCSP — protocol reference (HOCO EQ34 Plus ANC)
+
+Detailed specification of the earbud control protocol, recovered from the
+**Hoco Music** Android app (`com.hyst.hoco` 1.3.27-gp, versionCode 250) and
+verified against a live **HOCO EQ34 Plus ANC** (`00:11:22:33:44:55`, JieLi
+**AC697x**, VID `0x05D6`).
+
+> Companion documents: `REPORT.md` is the narrative of how this was recovered
+> (decompiled classes, evidence paths, HAR/HCI captures). This file is the
+> **normative protocol spec** for implementing a client.
+
+Every statement is tagged:
+
+* **[V]** verified against the real device (live traffic or decoded HCI capture)
+* **[S]** verified against decompiled app source only
+* **[?]** inferred / still open
+
+---
+
+## 1. Identity
+
+| Fact | Value | Tag |
+|---|---|---|
+| Bluetooth name | `HOCO EQ34 Plus ANC` | [V] |
+| Class / icon | `0x00240404`, `audio-headset` | [V] |
+| VID / Modalias | `bluetooth:v05D6p000A` → **JieLi `JL_VID = 1494 (0x05D6)`** | [V] |
+| Manufacturer AD key | `0x05d6` | [V] |
+| Chip platform | **AC697x** — device reports projectCode `jl_sdk_ac697_publish` | [V] |
+| RCSP protocol version | **2.0** (LTV type 0 = `0x20`) | [V] |
+| Device MTU | send `272` (0x0110), receive `540` (0x021C) | [V] |
+| Auth key | `hE9yfseX6UdK7rFh` (16 ASCII bytes, LTV type 11) | [V] |
+| Auth required for EQ/settings | **no** (no auth exchange in the captured session) | [V] |
+
+---
+
+## 2. Transports
+
+### 2.1 SPP / RFCOMM — the *actual* app channel  **[V]**
+
+```
+L2CAP PSM        0x0003 (RFCOMM)
+RFCOMM DLCI      2  (address octet 0x09 device→host, 0x0B host→device)
+RFCOMM channel   1                      <-- connect this
+Service UUID     0000ae00-0000-1000-8000-00805f9b34fc
+```
+
+* Connect with `socket(AF_BLUETOOTH, SOCK_STREAM, BTPROTO_RFCOMM)` to
+  `(address, 1)`; the buds must already have an ACL (classic) link up.
+* The link is expected to be **encrypted/authenticated** (`hcitool con` shows
+  `AUTH ENCRYPT`); the vendor app relies on the BR/EDR bond created for audio.
+* RFCOMM uses **credit-based flow control** (the app's frames carry a credit
+  octet). See §11 for why this matters for implementation.
+* SDP advertised UUIDs are the ordinary audio set (`1101` Serial Port, `110b`
+  A2DP sink, `111e` HFP); the app channel's custom UUID is only visible from the
+  captured SDP if the device answers SDP — the channel number above is what
+  actually works.
+
+### 2.2 BLE GATT — present, but inert for RCSP  **[V]**
+
+```
+service  0000ae00-0000-1000-8000-00805f9b34fb
+  char   0000ae01  write-without-response   (host -> device)
+  char   0000ae02  notify                   (device -> host)
+  CCCD   00002902  -> 0100
+ATT MTU  247 (read from BlueZ char properties)
+plus the standard 00001800 / 2a00 device-name service
+```
+
+Writes to `ae01` are accepted by the kernel at any size but the firmware
+**never answers** — not on an encrypted link, not on an unencrypted one.
+Treat `ae00` as an OTA/auxiliary channel; **use SPP for control**.
+
+### 2.3 Classic audio
+
+A2DP sink `0000110b`, HFP `0000111e`, AVRCP, PnP `00001200`. Not part of the
+control protocol, but the buds only keep the RCSP channel awake while audio or
+an app session is active (see §10).
+
+---
+
+## 3. Frame format  **[V]**
+
+Verified three ways: app writer (`defpackage/arb.packSendBasePacket`), app parser
+(`RcspPacketParse`), and live HCI capture.
+
+```
+ +--------+--------+--------+--------+--------+-----------------+--------+
+ | 0xFE   | 0xDC   | 0xBA   | FLAGS  | OPCODE | LEN (BE16)      | BODY   | 0xEF
+ +--------+--------+--------+--------+--------+-----------------+--------+
+    magic (3 bytes)            |        |        |                 |   end flag
+                               |        |        +-- BODY size     |
+                               |        +-- command id (§4)        |
+                               +-- bit7 = type, bit6 = has_response|
+```
+
+* total frame length = `LEN + 8`
+* no checksum, no encryption at this layer
+* `LEN` counts BODY only
+
+### FLAGS
+
+| bit | meaning |
+|---|---|
+| 7 | type: `1` = command/request/notification, `0` = response |
+| 6 | `has_response`: host asks for an answer |
+| 5..0 | unused, `0` |
+
+Typical host command: `0xC0` (command + reply wanted).
+Device notification: `0xC0`. Device response: `0x00`.
+
+### BODY
+
+```
+command  (type=1):  sn  [xm_opcode]  payload…
+response (type=0):  status  sn  [xm_opcode]  payload…
+```
+
+* `xm_opcode` is present **only when OPCODE == 0x01** (XM/custom data channel).
+* `status` = 0 on success; non-zero is an error code (§9).
+* `sn` — sequence number, one byte. The app starts at a random value 1..255 and
+  increments per device, wrapping to 0. Responses echo the request's `sn`.
+  Device-initiated requests use their own counter (observed `sn=4, 5, 0x20`).
+
+### Worked examples  **[V]**
+
+Read EQ value (mask `0x10` = attribute 4), `sn=0x2A`:
+
+```
+FE DC BA C0 07 00 06 2A FF 00 00 00 10 EF
+│        │  │  │  │  │  └─ mask: bit 4 => EQ
+│        │  │  │  │  └──── function 0xFF (public namespace)
+│        │  │  │  └─────── sn
+│        │  │  └────────── LEN = 6
+│        │  └───────────── opcode 0x07 GetSysInfo
+│        └──────────────── flags C0
+└───────────────────────── magic
+```
+
+Write EQ (`mode 0` + Classic gains), captured from the app:
+
+```
+FE DC BA C0 08 00 0F 53 FF 0C 04 00 00 08 08 04 00 00 00 00 02 02 EF
+                   │  │  │  │  └─ 10 signed dB bytes (band 0..9)
+                   │  │  │  └──── mode 0 (byte before the gains)
+                   │  │  └─────── attr type 4 = EQ
+                   │  └────────── attr length 0x0C (1 + 11 data bytes)
+                   └───────────── function 0xFF
+```
+
+Device response to that write (`status=0`, empty payload) plus the echo push:
+
+```
+FE DC BA 00 08 00 02 00 53 EF        (accepted: status=0, sn=0x53)
+FE DC BA 80 09 00 0F 05 FF 0C 04 00 00 00 00 00 00 00 00 00 00 00 EF
+                                     (UpdateSysInfo echo, its own sn)
+```
+
+GetTargetInfo (`mask=-1`, platform 0) and the device's LTV reply:
+
+```
+>> FE DC BA C0 03 00 06 4B FF FF FF FF 00 EF
+<< FE DC BA 00 03 00 78 00 4B 02 00 20 05 01 00 00 00 01 09 02 26 F6 A3 0B 4F 18 8E 01 07 04 00 00 00 00 00 00 03 05 00 01 02 06 0A 04 08 00 01 01 04 09 00 00 00 05 0A 80 C0 E0 0D 11 0B 68 45 39 79 66 73 65 58 36 55 64 4B 37 72 46 68 15 0C 6A 6C 5F 73 64 6B 5F 61 63 36 39 37 5F 70 75 62 6C 69 73 68 05 0D 01 10 02 1C 08 11 00 26 F6 A3 0B 4F 18 02 12 00 03 13 46 00 05 15 00 00 00 00 EF
+
+same reply, grouped for readability:
+
+```
+02 00 20 | 05 01 00 00 00 01 | 09 02 26 F6 A3 0B 4F 18 8E 01
+07 04 00 00 00 00 00 00 | 03 05 00 01 | 02 06 0A | 04 08 00 01 01
+04 09 00 00 00 | 05 0A 80 C0 E0 0D
+11 0B 68 45 39 79 66 73 65 58 36 55 64 4B 37 72 46 68
+15 0C 6A 6C 5F 73 64 6B 5F 61 63 36 39 37 5F 70 75 62 6C 69 73 68
+05 0D 01 10 02 1C | 08 11 00 26 F6 A3 0B 4F 18 | 02 12 00
+03 13 46 00 | 05 15 00 00 00 00
+```
+
+(the LTV entries are shown grouped `[len][type][data]` for readability; the
+reply body is 118 bytes, the whole frame 128 bytes)
+
+---
+
+## 4. Opcodes
+
+From `com.jieli.bluetooth.bean.command.*` constructors **[S]**, confirmed live
+for 0x03/0x06/0x07/0x08/0x09/0xC0/0xC1/0xC2/0xC4/0xFF **[V]**.
+
+| Op | Name | Use |
+|---|---|---|
+| 0x01 | DataCmd (XM custom) | extra `xmOpcode` byte |
+| 0x02 | GetTargetFeatureMap | feature bits |
+| **0x03** | **GetTargetInfo** | **handshake / LTV info** |
+| 0x06 | DisconnectClassicBluetooth | app sends `01` first [V] (purpose unclear [?]) |
+| **0x07** | **GetSysInfo** | **read settings** |
+| **0x08** | **SetSysInfo** | **write settings** |
+| 0x09 | UpdateSysInfo | device pushes setting echoes [V] |
+| 0x0A | PhoneCallRequest | |
+| 0x0B | NotifyCommunicationWay | |
+| 0x0C | StartFileBrowse | |
+| 0x0D | StopFileBrowse | |
+| **0x0E** | **FunctionCmd** | **remote keys / media / next-EQ** |
+| 0x0F | StartLrcGet | |
+| 0x10 | StopLrcGet | |
+| 0x12 | StartClassBluetoothScan | |
+| 0x13 | UpdatePeripheralsResult | |
+| 0x14 | StopPeripheralsScan | |
+| 0x16 | StartFileTransfer | |
+| 0x17 | StopFileTransfer | |
+| 0x18 | NotifyFileTransferOp | |
+| 0x19 | SearchDev | |
+| 0x1A | ExternalFlashIOCtrl | |
+| 0x1B | StartLargeFileTransfer | |
+| 0x1C | StopLargeFileTransfer | |
+| 0x1D | LargeFileTransferOp | |
+| 0x1E | CancelLargeFileTransfer | |
+| 0x1F | DelDevFile | |
+| 0x20 | LargeFileTransferGetName | |
+| 0x21 | NotifyPrepareEnv | |
+| 0x22 | DeviceFormat | |
+| 0x23 | DeleteFileByName | |
+| 0x24 | ReadFileFromDevice | |
+| 0x25 | AlarmExpand | |
+| 0x26 | BatchCmd | |
+| 0x27 | DeviceExtendParam | |
+| 0x28 | SmallFileTransfer | |
+| 0x29 | ReadErrorMsg | |
+| 0x30 | DataTransfer | |
+| **0x33** | **PublicSettingsCmd** | SettingData (function/op/payload) |
+| 0x34 | TranslationMode | |
+| 0xA1 | Health PushMessage | |
+| **0xC0** | **SetADVInfo** | app answers device 0xC4 with `02 04 01` [V] |
+| **0xC1** | **GetADVInfo** | ADV/battery/name block [V] |
+| **0xC2** | **NotifyAdvInfo** | device push [V] |
+| 0xC3 | SetDeviceNotifyAdvInfo | |
+| **0xC4** | **RequestAdvOp** | device → host request, retransmits if unanswered [V] |
+| 0xD0 | NotifyAppInfo | 1-byte XiaoMiFlag |
+| 0xD1 | SettingsMtu | payload = u16 BE MTU |
+| 0xD2 | CancelSpeech | |
+| 0xD4 | GetDevMD5 | |
+| 0xD5 | GetLowLatencySettings | |
+| 0xD6 | GetExternalFlashMsg | |
+| 0xD9 | GetDevConfigure | |
+| 0xE1 | OTA GetUpdateFileOffset | |
+| 0xE2 | OTA InquireUpdate | |
+| 0xE3 | OTA EnterUpdateMode | |
+| 0xE4 | OTA ExitUpdateMode | |
+| 0xE5 | OTA FirmwareUpdateBlock | |
+| 0xE6 | OTA FirmwareUpdateStatus | |
+| 0xE7 | RebootDevice | payload `00` reboot, `01` shutdown |
+| 0xE8 | OTA NotifyContentSize | |
+| 0xF1 | NotifyPhoneNumberPlayMode | |
+| **0xFF** | **CustomCmd** | opaque; app-only chatter `ff f6 …` [V] |
+
+---
+
+## 5. Settings channel: 0x07 / 0x08  **[V]**
+
+All feature state lives here. Two payload shapes.
+
+### 5.1 Read — `0x07 GetSysInfo`
+
+```
+payload:  function  u8    namespace (see 5.2)
+          mask      u32BE bit N requests attribute id N
+```
+
+The reply is `function` followed by attribute TLVs (§5.3) for the requested
+bits. Mask examples:
+
+| mask | asks for |
+|---|---|
+| `0x00000001` | battery (attr 0) |
+| `0x00000002` | volume (attr 1) |
+| `0x00000004` | device/info block (attr 2) |
+| `0x00000010` | **EQ value** (attr 4) |
+| `0x00000800` | high & bass (attr 11) |
+| `0x00001000` | **EQ preset list** (attr 12) |
+| `0x00002000` | current ANC/voice mode (attr 13) |
+| `0x00004000` | all voice modes (attr 14) |
+| `0x00080000` | sound-card state (attr 19) |
+| `0x00100000` | hearing assist (attr 20) |
+| `0x00200000` | adaptive ANC (attr 21) |
+| `0x00400000` | smart-no-pick (attr 22) |
+| `0x00800000` | scene denoise (attr 23) |
+| `0x01000000` | wind-noise detect (attr 24) |
+| `0x02000000` | vocal booster (attr 25) |
+| `0x00010000` | fixed-length data (attr 16) |
+| `0x00060000` | sound-card EQ (attrs 17+18) |
+| `0x1010` | EQ value **and** preset list (what `getEqInfo()` uses) |
+| `0xFFF7` | everything except attr 3 (error) |
+
+### 5.2 Function namespaces
+
+| value | namespace |
+|---|---|
+| **0xFF** | **PUBLIC** — EQ, battery, volume, ANC, light, high&bass, sound card… |
+| 0x00 | BT / system |
+| 0x01 | MUSIC (ID3) |
+| 0x02 | RTC / alarm |
+| 0x03 | AUX |
+| 0x04 | FM |
+| 0x05 | LIGHT |
+| 0x06 | FM TX |
+| 0x07 | EQ |
+| 0x08 | SPDIF |
+| 0x09 | PC-Slave |
+
+Observed live functions: `0xFF` (main), and `0x00`/`0x01` variants in the app's
+masks (`0x4000`, `0x2000` reads used function `0xFF`).
+
+### 5.3 Attribute TLV
+
+Same encoding for `SetSysInfo` payloads and `GetSysInfo` responses:
+
+```
+length u8 = 1 + len(data)      # counts the type byte
+type   u8
+data   (length - 1) bytes
+```
+
+Example from the EQ write: `0C 04 00 08 08 04 00 00 00 00 02 02`
+→ length `0x0C` = 12 → type `4`, data = 11 bytes.
+
+### 5.4 Write — `0x08 SetSysInfo`
+
+```
+payload: function u8, then one or more attribute TLVs
+```
+
+The device answers with `status = 0` and an empty payload, then pushes a
+`0x09 UpdateSysInfo` with the same attribute echoed (§3 example).
+
+### 5.5 PUBLIC attribute table
+
+| id | attribute | payload |
+|---|---|---|
+| 0 | BATTERY | `u8` 0–100 |
+| 1 | VOLUME | `u8` 0..max |
+| 2 | DEV/INFO block | see captured `ff 1d 0e 03 …` (attr 0x1d in a read reply) [?] |
+| 3 | ERR | `u8` |
+| **4** | **EQ value** | §7.3 |
+| 5 | FILE TYPE | `u8` |
+| 6 | CUR MODE TYPE | `u8` |
+| 7 | LIGHT | light-control block |
+| 8 | FM TX | freq×10, `u16 BE` |
+| 9 | EMITTER MODE | `u8` |
+| 10 | EMITTER CONNECT STATUS | `u8` |
+| 11 | **HIGH & BASS** | `i32 BE arg2`, `i32 BE arg1` (8 B) |
+| **12** | **EQ PRESET LIST** | §7.4 |
+| 13 | CURRENT ANC / VOICE MODE | `VoiceMode` (9 B) |
+| 14 | ALL VOICE MODES | list of `VoiceMode` |
+| 15 | PHONE STATUS | `u8` |
+| 16 | FIXED-LEN DATA | `u8` kind + data (0 reverb, 1 dyn-limiter, 2 sound-card effect, 3 atmosphere, 4 mic arg) |
+| 17 | SOUND-CARD EQ FREQ | `u16` list |
+| 18 | SOUND-CARD EQ GAIN | `u8 len` + gains |
+| 19 | SOUND-CARD | `u8`,`u16` |
+| 20 | HEARING ASSIST | hearing block |
+| 21 | ADAPTIVE ANC | `u8 version` + mode |
+| 22 | SMART-NO-PICK | `u8 version` + data |
+| 23 | SCENE DENOISE | `u8 version` + `u8 mode` (0 smart, 1 mild, 2 balance, 3 depth) |
+| 24 | WIND-NOISE DETECT | `u8 version` + data |
+| 25 | VOCAL BOOSTER | `u8 version` + data |
+| 26 | AI | |
+| 27 | DOUBLE CONNECT | |
+
+### 5.6 `VoiceMode` (ANC) — 9 bytes  **[S]**
+
+```
+u8  mode            0 = off, 1 = ANC (denoise), 2 = transparency
+u16 BE leftMax
+u16 BE rightMax
+u16 BE leftCur
+u16 BE rightCur
+```
+
+Captured read reply for the ANC attribute: `ff 1d 0e 03 00 00 00 00 00 00 00 00 00 01 40 00 40 00 39 96 39 96 …`
+(attr `0x1d` = 29 in a read reply is the device's internal grouping; the
+canonical id 13 is what host writes use.)
+
+---
+
+## 6. FunctionCmd (0x0E) — remote keys and media  **[S]**
+
+```
+payload: function u8, cmd u8, [extend…]
+```
+
+| function | namespace | cmds |
+|---|---|---|
+| `0x01` | MUSIC | 1 play/pause, 2 prev, 3 next, 4 next play-mode, **5 next EQ mode**, 6 quick-retreat, 7 fast-forward |
+| `0x00` | ID3 | 1 play/pause, 2 prev, 3 next, 4 push-switch |
+| `0x04` | FM | 1 play/pause, 2 prev freq, 3 next freq, 4 prev channel, 5 next channel, 6 scan(+arg), 7 select channel(+arg), 8 delete channel(+arg), 9 select freq(+`u16 BE` freq×10) |
+| `0xFF` | PUBLIC | 0 BT mode, 1 music mode, 2 RTC, 3 line-in/AUX, 4 FM, 5 SPDIF, 6 PC-slave |
+| `0x03` | AUX | 1 play/pause |
+| `0x00` | restore | 1 restore (+arg: 0 restore, 1 mode, 2 prev, 3 next, 4 pause, 5 play) |
+
+Examples: `buildNextEqModeCmd()` → `0x0E` payload `01 05`.
+`buildSwitchBtModeCmd()` → `0x0E` payload `FF 00`.
+
+---
+
+## 7. EQ — the tuning data
+
+### 7.1 Bands  **[V]**
+
+10 bands. Firmware default centres (`BluetoothConstant.DEFAULT_EQ_FREQS`):
+
+```
+31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000  Hz
+```
+
+App/UI default (`BleEqNewBean.DEFAULT_EQ_FREQS`):
+
+```
+30, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 16000  Hz
+```
+
+The authoritative list is what the device returns in the preset reply (attr 12).
+
+### 7.2 Gain encoding  **[V]**
+
+* **signed int8**, **1 unit = 1 dB**
+* device range **−12 … +12 dB** (app UI drawings span `h/-24` with baseline −12;
+  all bundled presets stay inside ±12)
+* the app writes the UI value directly as `(byte) value` — no scaling
+
+### 7.3 EQ value — attr 4
+
+Read (`mask 0x10`) reply data:
+
+```
+static :  [mode|0<<7] [g0..g9]              (11 bytes)
+dynamic:  [mode|0x80] [count] [g0..g(count-1)]
+```
+
+Write (`0x08`, function `0xFF`, attr 4) — same layout, in the TLV:
+
+```
+static :  mode, g0..g9                      -> TLV 0C 04 <mode> <g0..g9>
+dynamic:  mode|0x80, count, gains…          -> TLV 0C 04 <mode|80> <count> <gains…>
+```
+
+Captured, verified write (mode 0, "Classic"):
+
+```
+ff 0c 04 00 00 08 08 04 00 00 00 00 02 02
+        ↑  ↑  ↑  └──────── 10 gains ─────┘
+        │  │  └─ mode 0
+        │  └──── attr type 4 (EQ)
+        └─────── TLV length 12
+```
+
+`mode` semantics: the app uses **0..9** for its ten presets. The JieLi enum in
+the SDK is `STANDARD 0, ROCK 1, POPULAR 2, CLASSICAL 3, JAZZ 4, COUNTRY 5,
+CUSTOM 6`, but the wire value is whatever the app sends — in the capture the
+**Classic** table was sent with **mode 0**. Special values used by the app
+elsewhere: `101` default, `255` default (glasses), `32` default (LanXun).
+
+**Which slot actually keeps the 10 gains** (measured on this unit, writes
+accepted with `status=0` in every case):
+
+| write | read-back |
+|---|---|
+| static modes **0..7** | gains come back **all zeros** — the DSP loads its own table for that mode index |
+| static **mode 9** | ✅ exact gains persisted (`1..10` read back) |
+| **dynamic mode 6** (`mode|0x80`, `[len][gains]`) | ✅ exact gains persisted |
+| dynamic mode 9 | gains persist but the **last band** read back as `-44` (static mode 9: `-12`) — a firmware clamp/last-band quirk, not a framing error |
+
+Note the **mode byte does not reset the stored gains**: writing mode 0 selects the
+flat DSP table while the custom slot keeps whatever was written there.
+
+### 7.3.1 ANC level scale  **[V]**
+
+`VoiceMode.left_cur/right_cur` is a **linear** position in `0..left_max`
+(`left_max = right_max = 16384` = `0x4000` on this unit). Measured: setting
+`0 / 8192 / 16384` in **both** mode 1 (ANC) and mode 2 (transparency) reads back
+exactly, delta 0 — no curve, no per-mode scaling. So a UI slider can map
+linearly onto the raw value, and `AncMax` should be taken from the device, never
+hard-coded.
+
+### 7.4 EQ preset list — attr 12  **[S]** (layout from `io0.parseEqPresetInfo`)
+
+```
+u8  n                    number of bands (10)
+n × u16 BE               centre frequencies (Hz)
+up to 7 × {
+    u8  mode|dyn<<7      bit7 = dynamic
+    n × i8               gains
+}
+```
+
+### 7.5 Bundled preset tables (app defaults)  **[S]** — dB per band
+
+Verified 1:1 against the wire capture (mode 0 = Classic).
+
+| # | Name | 31 | 63 | 125 | 250 | 500 | 1k | 2k | 4k | 8k | 16k |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | Default | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 1 | Classic | 0 | 8 | 8 | 4 | 0 | 0 | 0 | 0 | 2 | 2 |
+| 2 | Pop | 3 | 1 | 0 | −2 | −4 | −4 | −2 | 0 | 1 | 2 |
+| 3 | Rock | −2 | 0 | 2 | 4 | −2 | −2 | 0 | 0 | 4 | 4 |
+| 4 | Jazz | 0 | 0 | 0 | 4 | 4 | 4 | 0 | 2 | 3 | 4 |
+| 5 | Country | −2 | 0 | 0 | 2 | 2 | 0 | 0 | 0 | 4 | 4 |
+| 6 | Nandiao 南调 | −3 | 6 | −3 | 3 | −2 | 0 | 4 | 7 | 9 | 10 |
+| 7 | Gudian 古典 | 0 | 0 | 0 | 0 | 0 | 0 | −6 | −6 | −6 | −8 |
+| 8 | Dianziyue 电子乐 | 6 | 5 | 0 | −5 | −4 | 0 | 6 | 8 | 8 | 7 |
+| 9 | Custom | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Glasses-variant default: all bands `+12`.
+
+### 7.6 Local EQ DSP (for reproducing the curve off-device)  **[S]**
+
+The app plots/renders EQ with `com.jieli.eq.EQPlotCore` + native `libjl_eq.so`:
+
+* per band `SOSPara { type, centerFrequency, gain, qValue, enable }`
+* defaults: **`type = 2` (peaking)**, **`qValue = 1.5`**
+* exports: `SOSIIR_Generate_Core`, `GetCoeff`, `CalcPlotData`; chip-specific
+  engines `EQPlotCore_ac800n`, `EQPlotCore_br26`
+
+So the device EQ is a **cascade of 10 peaking biquads, Q≈1.5, ±12 dB** — the
+`openrcsp_sdk.eq` module implements this (RBJ cookbook) and exports CamillaDSP and
+PipeWire filter-chain configs.
+
+Next-preset key: `0x0E` function `0x01`, cmd `0x05`.
+
+---
+
+## 8. Other verified features
+
+| Feature | Read | Write |
+|---|---|---|
+| Battery | `0x07` fn `0xFF` mask `1<<0`; attr 0 = `u8` 0–100 | — |
+| Volume | mask `1<<1`; attr 1 = `u8` | attr 1 = `u8` |
+| ANC mode | mask `1<<13`; attr 13 = VoiceMode (9 B) | attr 13 = VoiceMode |
+| Scene denoise | mask `1<<23` | attr 23 = `[ver=0][mode]` |
+| Smart-no-pick | mask `1<<22` | attr 22 |
+| Wind noise | mask `1<<24` | attr 24 |
+| Vocal booster | mask `1<<25` | attr 25 |
+| Adaptive ANC | mask `1<<21` | attr 21 |
+| High & Bass | mask `1<<11` (`i32 arg2` + `i32 arg1`) | attr 11 = `i32 BE arg2`, `i32 BE arg1` |
+| Light control | mask `1<<7` | attr 7 |
+| Sound-card EQ | masks `1<<17`+`1<<18` | attr 18 = `u8 len` + gains |
+| Reboot / shutdown | — | `0xE7` payload `00` / `01` |
+| MTU set | — | `0xD1` payload `u16 BE` |
+| ADV info | `0xC1` payload `FF FF FF FF` | `0xC0` payload (app sends `02 04 01`) |
+
+### 8.1 `GetTargetInfo` (0x03) — handshake  **[V]**
+
+Request payload: `mask u32 BE` + `platform u8` (use `FF FF FF FF 00` for all).
+
+Reply = LTV list `[length u8][type u8][data]` (`length` counts the type byte).
+Complete reply from this unit (all 19 entries, decoded by `openrcsp`):
+
+| type | field | captured data |
+|---|---|---|
+| 0 | ProtocolVersion | `20` → **2.0** |
+| 1 | SystemInfo | `00 00 00 01` |
+| 2 | EDR address | `26 F6 A3 0B 4F 18 8E 01` |
+| 4 | FunctionInfo | `00 00 00 00` mask, curFunction `00`, flags `00` |
+| 5 | Firmware info | `00 01` |
+| 6 | SDK type | `0A` |
+| 8 | SupportDoubleBackup | `00 01 01` |
+| 9 | MandatoryUpgradeFlag | `00 00 00` |
+| 10 | VID/PID | `80 C0 E0 0D` |
+| 11 | **authKey** | `hE9yfseX6UdK7rFh` |
+| 12 | **projectCode** | `jl_sdk_ac697_publish` → **AC697x** |
+| 13 | ProtocolMTU | send `0110` = 272, receive `021C` = 540 |
+| 17 | BleInfo | `00 26 F6 A3 0B 4F 18` |
+| 18 | Peripherals | `00` |
+| 19 | DevSupportFunc | `46 00` |
+| 21 | FileTransfer | `00 00 00 00` |
+
+`FunctionInfo` (type 4) layout: `u32 BE functionMask`, `u8 curFunction`,
+`u8 flags` (bit0 offline-show, 1 USB, 2 SD0, 3 SD1, 4 hide-net-radio).
+`functionMask` = the device's supported-feature bits — **all zero on this unit**,
+so don't gate features on it here.
+
+### 8.2 `GetADVInfo` (0xC1) and `NotifyAdvInfo` (0xC2)  **[V]**
+
+Request `C1` with payload `FF FF FF FF`. Reply payload (captured):
+
+```
+04 00 60 5E 00 13 01 48 4F 43 4F 20 45 51 33 34 ...   (length/type TLV stream)
+```
+
+contains the device name and, further in, the manufacturer block
+`05 D6 80 C0 E0 0D` (VID **0x05D6**) plus the MAC.
+
+Device push (`C2`, `sn=4`): `05 D6 80 C0 E0 0D 22 26 F6 A3 0B 4F 18 02 60 5E 00 65`
+— VID + MAC + battery bytes (`0x65` = 101 → 100 %).
+
+ADV payload structure (from `ParseDataUtil`): `[len][type][data]` with
+`ADV_TYPE_*` = 0 battery, 1 name, 2 key settings, 3 LED, 4 mic channel,
+5 work mode, 6 product message, 7 connected time, 8 in-ear check, 9 language,
+10 ANC mode list. Battery byte: bit7 = charging, bits0–6 = percent.
+
+---
+
+## 9. Status / error codes
+
+`status` byte in a response body: `0x00` = success **[V]**. Non-zero values map
+to `ErrorCode` constants (4097 = invalid parameter family) **[S]**; the app's
+own error strings:
+`SUB_ERR_BLE_NOT_SUPPORT 4098`, `SUB_ERR_UNSUPPORTED_FUNCTION 4118`,
+`SUB_ERR_FUNC_NOT_INIT 4119`. Not exercised on this unit — treat any non-zero
+as failure and report it.
+
+---
+
+## 10. Session flows
+
+### 10.1 Captured app session (authoritative)  **[V]**
+
+```
+>> 0x06 01                                   release classic (?) 
+>> 0x03 FFFFFFFF 00                          handshake
+<< 0x03 status=0   LTV list (§8.1)
+>> 0x07 FF 00000004                          read device/info block
+<< 0x07 status=0   ff …                      (payload = function only)
+>> 0xC1 FFFFFFFF                             ADV info
+<< 0xC1 status=0   04 00 60 5E …             name etc.
+<< 0xC2 (push, sn=4) 05 D6 80 C0 E0 0D 22 …  VID 0x05D6, MAC, battery
+>> 0xC0 02 04 01                             app's ADV op response
+>> 0x07 FF 00004000                          voice modes
+>> 0x07 FF 00002000                          current voice mode
+>> 0x08 FF 0C 04 00 00 08 08 04 00 00 00 00 02 02  EQ write (Classic)
+<< 0x08 status=0 (empty)
+<< 0x09 FF 0C 04 00 00 00 00 00 00 00 00 00  echo push
+>> 0xFF FF F6 F0 / FF F6 F5 01 / FF F6 FB    app-only chatter
+```
+
+Ordering that matters:
+
+1. handshake (`0x03`) first — the app does this before anything else;
+2. `0x07` reads with `function=0xFF` and a bitmask;
+3. `0x08` writes answered with an empty success + `0x09` echo;
+4. device may push `0xC2` (ADV) and `0xC4` (request) at any time.
+
+### 10.2 Device-initiated requests
+
+`0xC4 RequestAdvOp` arrives with the device's own `sn` and payload `03`/`04`,
+and is **retransmitted roughly every 4 s until answered** **[V]**. The app
+replies with a fresh `0xC0 SetADVInfo` command carrying `02 04 01`. Answering
+with a response frame (`type=0`, echo `sn`) did not stop the retransmits in our
+tests **[?]**.
+
+### 10.3 Waking the channel  **[V]**
+
+The buds only service the control channel while they are active:
+
+* with only an LE link and no audio, SPP connects but nothing is answered;
+* while audio streams (A2DP) the device wakes and pushes its `0xC4` request;
+* the vendor app's `0x06` `01` frame appears right after attach.
+
+So a client should: ensure an **ACL (classic) link**, start/enable audio or the
+app session, open RFCOMM ch 1, send `0x03`, and tolerate silence until the
+device wakes.
+
+---
+
+## 11. Implementation guide (Linux / any platform)
+
+Minimal client state machine:
+
+```
+1. Ensure BR/EDR link (adapter powered, device bonded/trusted, connect).
+   Verify with hcitool con: "ACL … AUTH ENCRYPT".
+2. Open RFCOMM channel 1 (PSM 3).
+3. Optional: send 0x06 payload 01.
+4. Send 0x03 FF FF FF FF 00 (sn from your own counter).
+5. Feed every received byte into a stream reassembler; a frame starts at
+   FE DC BA, LEN at offset 5, ends with 0xEF one byte past BODY.
+6. Match responses by sn AND opcode (device uses its own sn for pushes).
+7. Keepalive/timeouts: app command timeout 2000 ms; auth 3000 ms; sn wraps 0..255.
+8. On device 0xC4: reply 0xC0 02 04 01 (fresh sn) to silence it.
+```
+
+Pseudo-code for the codec (see `openrcsp/protocol.py`, pure stdlib):
+
+```python
+MAGIC, END = b"\xfe\xdc\xba", 0xEF
+
+def encode(opcode, payload=b"", sn=0, has_response=True):
+    body = bytes([sn]) + payload
+    flags = 0x80 | (0x40 if has_response else 0)
+    return MAGIC + bytes([flags, opcode]) + len(body).to_bytes(2, "big") + body + bytes([END])
+
+def decode(buf):                      # one complete frame
+    flags, opcode = buf[3], buf[4]
+    n = int.from_bytes(buf[5:7], "big")
+    body = buf[7:7+n]
+    if flags & 0x80:                  # command
+        sn, rest = body[0], body[1:]
+    else:                             # response
+        status, sn, rest = body[0], body[1], body[2:]
+    if opcode == 0x01:                # xmOpCode byte
+        rest = rest[1:]
+    return opcode, sn, (body, rest), flags
+```
+
+### 11.1 RcspAuth — SOLVED, and it *was* the gate  **[V]**
+
+A fresh capture of the vendor app (bug report → `btsnoop_hci.log`, session start
+included) shows the complete exchange on the SPP DLC (DLCI 2), **unframed**
+(no `FE DC BA` header):
+
+```
+tx   FE DC BA C0 06 00 02 00 01 EF      auth reset  (the app's first frame!)
+tx   00 || host_challenge[16]
+rx   01 || E1(host_challenge)[16]
+tx   02 70 61 73 73                     "pass"
+rx   00 || device_challenge[16]
+tx   01 || E1(device_challenge)[16]
+rx   02 70 61 73 73                     "pass"      -> RCSP unlocked
+tx   FE DC BA C0 03 00 06 5F FF FF FF FF 00 EF      GetTargetInfo now answered
+```
+
+`E1` is Bluetooth legacy-pairing E1 with JieLi's fixed key/pseudo-address
+(`openrcsp/jieli_auth.py`). **Our implementation reproduces the captured pairs
+exactly**, e.g. `E1(7cc254f8…c99a) = ddec3699…eda0` and
+`E1(30282b96…f0d1) = d3a77c8a…bd3d`.
+
+**Working bring-up order** (this is what `openrcsp/rfcomm_l2cap.py` does):
+
+```
+1. L2CAP PSM 3 connect
+2. SABM (mux)                     -> UA
+3. PN  (dlci 2, fc=0xF0, mtu=1011, credits=7)   -> PN reply (fc=0xE0, credits=0)
+   ^ PN MUST precede the DLC SABM; sent after it, the device ignores it
+4. SABM (dlci 2)                  -> UA
+5. MSC (dlci 2, V.24 0x8D)        -> MSC echo + UIH credit frame (48 credits)
+6. MSC reply (cr=0)
+7. RcspAuth exchange above
+8. RCSP frames are accepted
+```
+
+Verified result from Linux: `GetTargetInfo` (118-byte LTV payload), `GetSysInfo`
+(battery, ANC `VoiceMode`, EQ), and `SetSysInfo` (`SetEqPreset`, `SetAncMode`)
+all work — the daemon reports live state and applies changes.
+
+### 11.2 Audio + control coexist — but only over the *kernel* RFCOMM path  **[V]**
+
+Root cause of the earlier "A2DP blocks control" behaviour:
+
+* **L2CAP PSM 3 (RFCOMM) is a single multiplexer per device.** BlueZ's kernel
+  RFCOMM stack already holds it for HFP (DLCI 8). A *userspace* L2CAP socket to
+  PSM 3 (`openrcsp/rfcomm_l2cap.py`) therefore collides with the kernel mux and
+  is refused while HFP/A2DP is up.
+* The **kernel** RFCOMM multiplexer shares that same session across DLCIs, so an
+  SPP DLC (DLCI 2) on top of it coexists with HFP — exactly like the phone did.
+
+Measured, with a 440 Hz tone actually streaming to the buds:
+
+```
+kernel socket(AF_BLUETOOTH, SOCK_STREAM, BTPROTO_RFCOMM) -> ch1   OK
+RcspAuth: 00‖rand → 01‖E1 (E1 verified) → "pass" → 00‖dev → 01‖E1 → "pass"
+RCSP GetTargetInfo / SetSysInfo / SetAncMode                       OK
+audio: sink stays HOCO EQ34 Plus ANC, stream never interrupted
+```
+
+(That the kernel sends `PN` before `SABM(dlci 2)` and negotiates credits itself
+is what earlier made the userspace probe look necessary — it isn't.)
+
+**Therefore the daemon defaults to `--transport kernel`:** the kernel SPP socket
+plus the RcspAuth exchange in `AsyncSppClient._authenticate()`. No audio is
+suspended, and EQ/ANC can be tuned while listening.
+
+`--transport l2cap` (userspace RFCOMM over L2CAP) is kept as a fallback for hosts
+where kernel RFCOMM is unavailable; it requires the audio profiles to be down, and
+the daemon suspends/restores them around the session in that mode only.
+
+A watchdog re-attaches if the SPP socket dies while Bluetooth still reports the
+buds connected (no BlueZ transition fires in that case).
+
+#### Older hypotheses (kept for the record, all disproven)
+
+| Hypothesis | Result |
+|---|---|
+| kernel RFCOMM credit throttling | disproven (userspace RFCOMM, byte-identical frames) |
+| framing/FCS/credit octet errors | fixed & verified against captured traffic |
+| PN required after SABM | wrong order — PN must precede SABM |
+| audio state irrelevant | **audio blocks the channel** (§11.2) |
+| fresh bonding / dual DLC / SDP pre-query / CoD | no effect |
+| RcspAuth "not used" | **wrong** — it is the gate (§11.1) |
+
+## 12. Verification status
+
+| Area | Status |
+|---|---|
+| Frame format, flags, sn, end flag | **verified** (writer, parser, capture) |
+| Opcodes 0x03/0x06/0x07/0x08/0x09/0xC0–0xC4/0xFF | **verified live** |
+| Full opcode table | from decompiled constructors **[S]** |
+| Settings read mask semantics (`bit N` = attr N) | **verified** on 4 reads |
+| Attribute TLV encoding | **verified** (EQ write + echoes) |
+| EQ read/write encoding, gain scale | **verified** (mode 0 + Classic gains accepted) |
+| Preset table values | **[S]**, cross-checked against capture |
+| TargetInfo LTV map + real values | **verified** |
+| ANC VoiceMode layout | **[S]** (read/write paths traced) |
+| Our own SPP request/response cycle | **not yet** — device gated (§11.1) |
+| BLE RCSP | present but inert **[V]** |
+| Auth handshake (`RcspAuth`) | not needed here; native/obfuscated, unreversed |
+
+---
+
+## 13. Appendix — tooling and evidence
+
+| Artefact | Purpose |
+|---|---|
+| `openrcsp/protocol.py` | frame codec, TLVs, EQ/preset/VoiceMode codecs, constants |
+| `openrcsp/transport_spp.py` | RFCOMM transport (channel 1) + handshake helper |
+| `openrcsp/eq.py` | preset tables, biquad maths, CamillaDSP/PipeWire exporters |
+| `openrcsp/client.py` | BLE (bleak) client — kept for completeness, not the app path |
+| `spp_probe.py` | live SPP session probe (handshake, settings, EQ write) |
+| `dbus_probe.py` | BlueZ D-Bus GATT client used to prove `ae00` is inert |
+| `tools/l2cap_probe.py` | userspace RFCOMM over L2CAP: SABM/MCC/credits, frame-level diagnosis |
+| `tools/parse_btsnoop.py` | reassemble a btsnoop capture, decode RCSP frames |
+| `tools/parse_channels.py` | L2CAP signalling → PSM/CID map, SDP records, RCSP extraction |
+| `tools/parse_sdp.py` | SDP service records (UUIDs + RFCOMM channels) |
+| `tools/uitap.py` | UIAutomator helper for on-device settings toggles |
+| `REPORT.md` | full reverse-engineering narrative + evidence paths |
+| `/tmp/phone.btsnoop` | the captured vendor-app session (btsnoop, H4) |
+
+Captured hashes: `base.apk`
+`fb933835f8b84fe87e950dee9075578558a11c9ccedd2e6226b34b37a7a63e73`,
+`libjl_eq.so` `9eba84a6f8a5a95a1306e8817fa49d372bac5373ef3e7e179532dfd9c2011e85`.

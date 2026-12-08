@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openrcsp-sdk"
+version = "1.0.0"
+description = "Pure-Python JieLi RCSP protocol, RcspAuth (E1 / SAFER+), 10-band EQ & RFCOMM/BLE SDK"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+ble = ["bleak>=0.22"]
+
+[project.scripts]
+openrcsp-cli = "openrcsp_sdk.cli:main"
+
+[tool.setuptools]
+packages = ["openrcsp_sdk", "openrcsp_sdk.tests"]

@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="OpenRCSP-SDK Banner">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17171d"/>
+      <stop offset="55%" stop-color="#1d1e26"/>
+      <stop offset="100%" stop-color="#222430"/>
+    </linearGradient>
+
+    <radialGradient id="sdkGlow" cx="76%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#3584e4" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#33d17a" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#3584e4" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="accentStroke" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3584e4"/>
+      <stop offset="55%" stop-color="#62a0ea"/>
+      <stop offset="100%" stop-color="#57e389"/>
+    </linearGradient>
+
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#23242e"/>
+      <stop offset="100%" stop-color="#191a22"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="360" rx="22" fill="url(#bgGrad)"/>
+  <rect width="1280" height="360" rx="22" fill="url(#sdkGlow)"/>
+  <rect x="1" y="1" width="1278" height="358" rx="21" fill="none" stroke="#ffffff" stroke-opacity="0.09"/>
+
+  <!-- Left column -->
+  <g transform="translate(64, 58)">
+    <!-- Eyebrow pill -->
+    <rect x="0" y="0" width="210" height="26" rx="13" fill="#33d17a" fill-opacity="0.14" stroke="#57e389" stroke-opacity="0.36"/>
+    <circle cx="15" cy="13" r="4" fill="#57e389"/>
+    <text x="27" y="17" font-family="Inter, Cantarell, 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#8ff0a4" letter-spacing="1.1">PURE PYTHON · ZERO DEPS</text>
+
+    <!-- SDK Icon + Wordmark -->
+    <g transform="translate(0, 48)">
+      <rect x="0" y="0" width="64" height="64" rx="16" fill="#232532" stroke="#ffffff" stroke-opacity="0.12"/>
+      <text x="32" y="40" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="800" fill="#62a0ea">{ }</text>
+    </g>
+
+    <text x="82" y="100" font-family="Inter, Cantarell, 'Segoe UI', system-ui, sans-serif" font-size="56" font-weight="800" fill="#ffffff" letter-spacing="-1.5">OpenRCSP-SDK</text>
+
+    <text x="2" y="146" font-family="Inter, Cantarell, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="500" fill="#deddda">JieLi RCSP Protocol, RcspAuth (E1) &amp; 10-Band EQ Library</text>
+    <text x="2" y="175" font-family="Inter, Cantarell, 'Segoe UI', system-ui, sans-serif" font-size="18" font-weight="400" fill="#9a9996">Frame codec · Kernel RFCOMM · L2CAP · BLE · CamillaDSP / PipeWire</text>
+
+    <!-- Spec chips -->
+    <g transform="translate(0, 206)" font-family="Inter, Cantarell, 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="600">
+      <rect x="0" y="0" width="118" height="30" rx="8" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="59" y="19.5" text-anchor="middle" fill="#deddda">Python 3.10+</text>
+
+      <rect x="130" y="0" width="136" height="30" rx="8" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="198" y="19.5" text-anchor="middle" fill="#deddda">SAFER+ E1 Auth</text>
+
+      <rect x="278" y="0" width="128" height="30" rx="8" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="342" y="19.5" text-anchor="middle" fill="#deddda">RFCOMM &amp; BLE</text>
+
+      <rect x="418" y="0" width="116" height="30" rx="8" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="476" y="19.5" text-anchor="middle" fill="#deddda">MIT License</text>
+    </g>
+  </g>
+
+  <!-- Right column: Protocol Frame & SDK Code Preview Card -->
+  <g transform="translate(724, 42)">
+    <rect x="6" y="10" width="492" height="276" rx="18" fill="#000000" fill-opacity="0.35"/>
+    <rect x="0" y="0" width="492" height="276" rx="18" fill="url(#cardGrad)" stroke="#ffffff" stroke-opacity="0.12"/>
+
+    <!-- Window dots + title -->
+    <g transform="translate(20, 18)">
+      <circle cx="6" cy="8" r="5" fill="#ed333b" fill-opacity="0.85"/>
+      <circle cx="24" cy="8" r="5" fill="#f6d32d" fill-opacity="0.85"/>
+      <circle cx="42" cy="8" r="5" fill="#57e389" fill-opacity="0.85"/>
+      <text x="64" y="12" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12" font-weight="600" fill="#9a9996">openrcsp_sdk · protocol &amp; auth</text>
+    </g>
+
+    <!-- Frame wire diagram -->
+    <g transform="translate(20, 50)" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11.5" font-weight="700">
+      <rect x="0" y="0" width="100" height="30" rx="6" fill="#3584e4" fill-opacity="0.22" stroke="#62a0ea" stroke-opacity="0.45"/>
+      <text x="50" y="19" text-anchor="middle" fill="#99c1f1">FE DC BA</text>
+
+      <rect x="108" y="0" width="66" height="30" rx="6" fill="#57e389" fill-opacity="0.18" stroke="#57e389" stroke-opacity="0.45"/>
+      <text x="141" y="19" text-anchor="middle" fill="#8ff0a4">C0 07</text>
+
+      <rect x="182" y="0" width="66" height="30" rx="6" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.15"/>
+      <text x="215" y="19" text-anchor="middle" fill="#deddda">LEN</text>
+
+      <rect x="256" y="0" width="142" height="30" rx="6" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+      <text x="327" y="19" text-anchor="middle" fill="#deddda">TLV / LTV PAYLOAD</text>
+
+      <rect x="406" y="0" width="46" height="30" rx="6" fill="#f6d32d" fill-opacity="0.16" stroke="#f6d32d" stroke-opacity="0.4"/>
+      <text x="429" y="19" text-anchor="middle" fill="#f9f06b">EF</text>
+    </g>
+
+    <!-- Code snippet box -->
+    <g transform="translate(20, 96)">
+      <rect x="0" y="0" width="452" height="158" rx="12" fill="#14151c" stroke="#ffffff" stroke-opacity="0.08"/>
+      <g font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12.5" fill="#deddda">
+        <text x="16" y="30"><tspan fill="#62a0ea">from</tspan> openrcsp_sdk <tspan fill="#62a0ea">import</tspan> eq, jieli_auth, protocol</text>
+        <text x="16" y="56"><tspan fill="#62a0ea">from</tspan> openrcsp_sdk.transport_spp <tspan fill="#62a0ea">import</tspan> SppTransport</text>
+        <text x="16" y="88" fill="#77767b"># Kernel RFCOMM ch 1 + RcspAuth (E1 / SAFER+)</text>
+        <text x="16" y="114"><tspan fill="#62a0ea">with</tspan> SppTransport(mac) <tspan fill="#62a0ea">as</tspan> dev:</text>
+        <text x="16" y="138">    dev.set_eq(eq.preset_gains(<tspan fill="#8ff0a4">4</tspan>))  <tspan fill="#77767b"># Jazz</tspan></text>
+      </g>
+    </g>
+  </g>
+</svg>

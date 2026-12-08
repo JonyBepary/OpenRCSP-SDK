@@ -1,19 +1,30 @@
-# JieLi RCSP — protocol reference (HOCO EQ34 Plus ANC)
+# JieLi RCSP — Protocol Reference
 
-Detailed specification of the earbud control protocol, recovered from the
-**Hoco Music** Android app (`com.hyst.hoco` 1.3.27-gp, versionCode 250) and
-verified against a live **HOCO EQ34 Plus ANC** (`00:11:22:33:44:55`, JieLi
-**AC697x**, VID `0x05D6`).
-
-> Companion documents: `REPORT.md` is the narrative of how this was recovered
-> (decompiled classes, evidence paths, HAR/HCI captures). This file is the
-> **normative protocol spec** for implementing a client.
+Normative wire-level specification of the JieLi RCSP earbud control protocol,
+verified against a live **HOCO EQ34 Plus ANC** (JieLi **AC697x**, VID `0x05D6`)
+and implemented in [`openrcsp_sdk`](README.md).
 
 Every statement is tagged:
 
 * **[V]** verified against the real device (live traffic or decoded HCI capture)
-* **[S]** verified against decompiled app source only
+* **[S]** verified against decompiled app reference only
 * **[?]** inferred / still open
+
+### Contents
+
+1. [Identity](#1-identity)
+2. [Transports](#2-transports)
+3. [Frame format](#3-frame-format--v)
+4. [Opcodes](#4-opcodes)
+5. [Settings channel: 0x07 / 0x08](#5-settings-channel-0x07--0x08--v)
+6. [FunctionCmd (0x0E) — remote keys and media](#6-functioncmd-0x0e--remote-keys-and-media--s)
+7. [EQ — the tuning data](#7-eq--the-tuning-data)
+8. [Other verified features](#8-other-verified-features)
+9. [Status / error codes](#9-status--error-codes)
+10. [Session flows](#10-session-flows)
+11. [Implementation guide](#11-implementation-guide-linux--any-platform)
+12. [Verification status](#12-verification-status)
+13. [Appendix — tooling and evidence](#13-appendix--tooling-and-evidence)
 
 ---
 

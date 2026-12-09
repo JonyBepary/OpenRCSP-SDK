@@ -1108,3 +1108,158 @@ last vendor error name.
   automatically on failure (the caller decides, matching the vendor behaviour).
 * Signature / checksum validation of the image is the **device's** job; the vendor
   host SDK does not pre-validate the file beyond reading it.
+
+---
+
+## 17. Feature payloads (verified on Android **and** iOS)
+
+`openrcsp_sdk/commands.py`. Layouts are cross-checked between the Android RCSP
+SDK (`RcspEventHandler` parse + `LightControlInfo.toByteArray()`) and the iOS
+Mach-O selectors (see §18), so field order and bit packing are not guesses.
+
+### 17.1 Light control — attribute 7, 11 bytes
+
+| Offset | Field | Notes |
+|---|---|---|
+| 0 | `switch_state` (bits 0-1) \| `light_mode` << 2 (bits 2-3) | vendor: `state \| (mode << 2)` |
+| 1 | red | |
+| 2 | green | |
+| 3 | blue | |
+| 4 | `twinkle_mode` | iOS: `flashIndex` |
+| 5 | `twinkle_freq` | iOS: `flashFreq` |
+| 6 | `scene_mode` | iOS: `sceneIndex` |
+| 7-8 | `hue` (`u16 BE`) | |
+| 9 | `saturation` | |
+| 10 | `luminance` | |
+
+States: `0` off, `1` on, `2` setting (live preview).
+Modes: `0` colourful, `1` twinkle, `2` scene.
+
+Twinkle colours:
+
+| Value | Name |
+|---|---|
+| 0 | `colourful` |
+| 1 | `red` |
+| 2 | `orange` |
+| 3 | `yellow` |
+| 4 | `green` |
+| 5 | `cyan` |
+| 6 | `blue` |
+| 7 | `purple` |
+
+Twinkle frequencies:
+
+| Value | Name |
+|---|---|
+| 0 | `fast` |
+| 1 | `slow` |
+| 2 | `breathe` |
+| 3 | `music` |
+
+Scenes:
+
+| Value | Name |
+|---|---|
+| 0 | `rainbow` |
+| 1 | `heartbeat` |
+| 2 | `candlelight` |
+| 3 | `night-light` |
+| 4 | `stage` |
+| 5 | `colorful-breathing` |
+| 6 | `red-breathing` |
+| 7 | `green-breathing` |
+| 8 | `blue-breathing` |
+| 9 | `green-mood` |
+| 10 | `beautiful-sunset` |
+| 11 | `music-rhythm` |
+
+```python
+from openrcsp_sdk import commands as C
+state = C.LightState.scene(11)          # music rhythm
+attr = state.to_attr()                  # Attr(7, 11 bytes) for 0x08 SetSysInfo
+C.LightState.decode(attr.data).describe()
+# 'state=on mode=scene music-rhythm hsl=0,255,255'
+```
+
+### 17.2 Key settings — 3-byte triples
+
+`{key, action, function}` repeated, as parsed by `ParseHelper.b()` and built by
+the iOS `cmdHeadsetKeySettingKey:Action:Function:` selector.
+
+| Field | Values |
+|---|---|
+| key | `1` left, `2` right |
+| action | `1` single-click, `2` double-click, `3` triple-click, `4` long-press |
+| function | `0` none, `2` voice-assistant, `3` previous-track, `4` next-track, `5` play-pause, `9` volume-up, `10` volume-down |
+
+Function codes come from the app's chip capability JSON
+(`assets/ac697x_headset_json.txt`); the wire encoding itself is the triple.
+
+### 17.3 File transfer — 0x16 start / 0x17 stop
+
+| Opcode | Payload |
+|---|---|
+| `0x16` StartFileTransfer | `flag u8` + `size u32 BE` + `path` (UTF-8, **no length prefix**) |
+| `0x17` StopFileTransfer | `reason u8` |
+
+```python
+C.FileTransferStart(path="/music/a.mp3", size=0x1234).encode()
+# b'\x01\x00\x00\x124/music/a.mp3'
+```
+
+---
+
+## 18. iOS SDK surface (from the Mach-O binaries)
+
+The iOS SDKs ship as `.xcframework` Mach-O binaries with no sources, so they were
+decompiled statically: section table (`__objc_classname`, `__objc_methname`,
+`__objc_methtype`, `__cstring`) and the symbol table, via
+`spec/tools/macho_extract.py` (pure stdlib). The pruned inventory is committed as
+`spec/ios_reference.json`.
+
+| Framework (arm64) | ObjC classes | Selectors | What it confirms |
+|---|---|---|---|
+| `JL_BLEKit` (ios-JL_Bluetooth) | 282 | 4444 | RCSP feature surface, EQ/ANC models, settings delegates |
+| `JL_OTALib` (ios-JL_Bluetooth / iOS-JL_OTA) | 33 | 507 | OTA flow processor, device-info parser, timeouts |
+
+Representative selectors (each one is payload-shape evidence):
+
+```
+cmdSetState:Mode:Red:Green:Blue:FlashInex:FlashFreq:SceneIndex:Hue:Saturation:Lightness:
+cmdHeadsetKeySettingKey:Action:Function:
+cmdHeadsetLedSettingScene:Effect:
+cmdHeadsetMicSettingMode:Result:
+cmdHeadsetWorkSettingMode:
+cmdHeadsetAncArray:
+cmdGetSystemEQ: / cmdSetSystemEQ:Params:
+cmdRtcOperate:Index:Setting:Result:
+cmdFileReadContentCancel / cmdSmallFileQueryType:Result:
+cmdSendType:Seq:Crc:Offset:Data:IsEnd:Result:
+cmdRequestDeviceImageVid:Pid:ItemArray:Result:
+publicSettingDeviceSDKMessage:Mode: / publicSettingScreenLight:Value:
+sceneNoiseStatusSet:Scene:Result: / noiseDetectionStatusSet:Status:Result:
++[JLOtaDeviceInfoParser parseInfo:intoManager:]
+otaBleMacAddressFromCBAdvDataManufacturerData:
+```
+
+Field-name evidence from the ObjC property type encodings:
+
+```
+T@"JLModel_ANC",C,N,V_mAncModeCurrent      T@"JL_SystemEQ",&,N,V_mSystemEQ
+TS,N,V_mAncMax_L / mAncMax_R               TS,N,V_mAncCurrent_L / mAncCurrent_R
+T@"NSArray",&,N,V_eqFrequencyArray         T@"NSArray",&,N,V_keySettings
+TC,N,V_lightMode / lightSceneIndex         Ti,N,V_eqType / eqMode
+T@"NSData",&,N,V_mAuthKey                  T@"NSData",&,N,V_filterKey
+```
+
+Together with the Android Java this pins down: light (11 bytes, §17.1), key
+settings (triples, §17.2), EQ arrays + frequency lists, ANC max/current per side,
+auth key/filter key handling, the file-transfer frame header
+(`type, seq, crc, offset, data, isEnd`) and the OTA device-info parser.
+
+**Limits (honest):** symbol/section extraction recovers *names and field order*,
+not method bodies; iOS-specific behaviours (e.g. `JLOtaFlowProcessor` state
+transitions) are inferred from selector names plus the Android implementation
+they mirror. Sections are also noisy — `spec/ios_reference.json` keeps only
+filtered JL classes/selectors.

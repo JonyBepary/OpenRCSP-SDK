@@ -127,3 +127,17 @@ sm = ota.OtaStateMachine(ota.UpdateFile(path="/path/firmware.bin"))
 
 Golden vectors (`spec/test_vectors.json → ota`) cover every payload format and a
 full scripted update; `tests/test_ota.py` runs an end-to-end fake device.
+
+### Feature codecs (Android + iOS verified)
+
+`openrcsp_sdk/commands.py`: light control (attribute 7, 11-byte layout with
+scene/twinkle enums), key-setting triples, and file-transfer start/stop payloads.
+Layouts are cross-checked against the iOS Mach-O selectors
+(`spec/ios_reference.json`, produced by `spec/tools/macho_extract.py`).
+
+```python
+from openrcsp_sdk import commands as C
+C.LightState.scene(11).to_attr()                 # Attr for 0x08 SetSysInfo
+C.parse_key_settings(bytes.fromhex("010105"))    # [KeySetting(key=1, action=1, function=5)]
+C.FileTransferStart(path="/a.mp3", size=1024).encode()
+```

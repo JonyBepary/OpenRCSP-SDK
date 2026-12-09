@@ -154,6 +154,77 @@
    "name": "dynamic_mode_6"
   }
  ],
+ "features": {
+  "file_transfer_start": {
+   "flag": 1,
+   "path": "/music/a.mp3",
+   "payload_hex": "01000012342f6d757369632f612e6d7033",
+   "size": 4660
+  },
+  "file_transfer_stop": {
+   "payload_hex": "01",
+   "reason": 1
+  },
+  "key_functions": {
+   "0": "none",
+   "10": "volume-down",
+   "2": "voice-assistant",
+   "3": "previous-track",
+   "4": "next-track",
+   "5": "play-pause",
+   "9": "volume-up"
+  },
+  "key_settings": {
+   "items": [
+    {
+     "action": 1,
+     "function": 5,
+     "key": 1
+    },
+    {
+     "action": 4,
+     "function": 2,
+     "key": 2
+    }
+   ],
+   "payload_hex": "010105020402"
+  },
+  "light_colourful": {
+   "fields": {
+    "blue": 51,
+    "green": 34,
+    "hue": 258,
+    "light_mode": 0,
+    "luminance": 128,
+    "red": 17,
+    "saturation": 64,
+    "switch_state": 1
+   },
+   "payload_hex": "0111223300000001024080"
+  },
+  "light_scene": {
+   "fields": {
+    "light_mode": 2,
+    "scene_mode": 11,
+    "switch_state": 2
+   },
+   "payload_hex": "0a00000000000b00006464"
+  },
+  "light_scene_names": {
+   "0": "rainbow",
+   "1": "heartbeat",
+   "10": "beautiful-sunset",
+   "11": "music-rhythm",
+   "2": "candlelight",
+   "3": "night-light",
+   "4": "stage",
+   "5": "colorful-breathing",
+   "6": "red-breathing",
+   "7": "green-breathing",
+   "8": "blue-breathing",
+   "9": "green-mood"
+  }
+ },
  "frames": [
   {
    "frame_hex": "fedcbac003000601ffffffff00ef",

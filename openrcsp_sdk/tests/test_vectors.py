@@ -9,6 +9,7 @@ from pathlib import Path
 from openrcsp_sdk import dialect as D
 from openrcsp_sdk import jieli_auth as A
 from openrcsp_sdk import protocol as P
+from openrcsp_sdk import commands as CMD
 from openrcsp_sdk import ota as OTA
 from openrcsp_sdk import reference as REF
 from openrcsp_sdk import qcy_jl_new as Q
@@ -212,6 +213,41 @@ class GoldenVectorTests(unittest.TestCase):
                 self.assertEqual(request.payload.hex(), step["payload_hex"])
         self.assertTrue(sm.done, f"phase={sm.progress.phase} err={sm.progress.last_error}")
         self.assertEqual(sm.progress.percent, 100)
+
+    def test_feature_codec_vectors(self) -> None:
+        """Light / key-settings / file-transfer payloads (Android + iOS verified)."""
+        f = self.data["features"]
+
+        light = CMD.LightState.decode(bytes.fromhex(f["light_colourful"]["payload_hex"]))
+        for field, value in f["light_colourful"]["fields"].items():
+            with self.subTest(field=field):
+                self.assertEqual(getattr(light, field), value)
+        self.assertEqual(light.encode().hex(), f["light_colourful"]["payload_hex"])
+
+        scene = CMD.LightState.decode(bytes.fromhex(f["light_scene"]["payload_hex"]))
+        for field, value in f["light_scene"]["fields"].items():
+            with self.subTest(field=field):
+                self.assertEqual(getattr(scene, field), value)
+        self.assertEqual(CMD.SCENE_MODES[scene.scene_mode], "music-rhythm")
+
+        keys = CMD.parse_key_settings(bytes.fromhex(f["key_settings"]["payload_hex"]))
+        self.assertEqual([{"key": k.key, "action": k.action, "function": k.function}
+                          for k in keys], f["key_settings"]["items"])
+        self.assertEqual(CMD.encode_key_settings(keys).hex(),
+                         f["key_settings"]["payload_hex"])
+        for code, name in f["light_scene_names"].items():
+            self.assertEqual(CMD.SCENE_MODES[int(code)], name)
+        for code, name in f["key_functions"].items():
+            self.assertEqual(CMD.KEY_FUNCTIONS[int(code)], name)
+
+        start = CMD.FileTransferStart.decode(
+            bytes.fromhex(f["file_transfer_start"]["payload_hex"]))
+        self.assertEqual((start.flag, start.size, start.path),
+                         (f["file_transfer_start"]["flag"], f["file_transfer_start"]["size"],
+                          f["file_transfer_start"]["path"]))
+        self.assertEqual(start.encode().hex(), f["file_transfer_start"]["payload_hex"])
+        stop = CMD.FileTransferStop.decode(bytes.fromhex(f["file_transfer_stop"]["payload_hex"]))
+        self.assertEqual(stop.reason, f["file_transfer_stop"]["reason"])
 
     def test_rfcomm_l2cap_vectors(self) -> None:
         rf = self.data["rfcomm_l2cap"]

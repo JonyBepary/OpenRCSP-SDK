@@ -3,4 +3,4 @@
 from . import dialect, eq, jieli_auth, protocol, qcy_jl_new, state
 
 __all__ = ["dialect", "eq", "jieli_auth", "protocol", "qcy_jl_new", "state"]
-__version__ = "1.0.0"
+__version__ = "1.1.0"

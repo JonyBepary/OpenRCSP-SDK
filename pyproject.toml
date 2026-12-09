@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openrcsp-sdk"
-version = "1.0.0"
+version = "1.1.0"
 description = "Pure-Python JieLi RCSP protocol, RcspAuth (E1 / SAFER+), 10-band EQ & RFCOMM/BLE SDK"
 readme = "README.md"
 requires-python = ">=3.10"

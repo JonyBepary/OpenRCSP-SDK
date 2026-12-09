@@ -1,436 +1,1304 @@
 {
-  "version": 1,
-  "frames": [
-    {
-      "name": "get_target_info_cmd",
-      "is_command": true,
-      "opcode": "0x03",
-      "sn": 1,
-      "payload_hex": "ffffffff00",
-      "frame_hex": "fedcbac003000601ffffffff00ef"
-    },
-    {
-      "name": "get_sys_info_cmd",
-      "is_command": true,
-      "opcode": "0x07",
-      "sn": 2,
-      "payload_hex": "ff00002010",
-      "frame_hex": "fedcbac007000602ff00002010ef"
-    },
-    {
-      "name": "set_sys_info_anc",
-      "is_command": true,
-      "opcode": "0x08",
-      "sn": 3,
-      "payload_hex": "ff0a0d014000400020002000",
-      "frame_hex": "fedcbac008000d03ff0a0d014000400020002000ef"
-    },
-    {
-      "name": "update_sys_info_push",
-      "is_command": true,
-      "opcode": "0x09",
-      "sn": 4,
-      "payload_hex": "ff020053",
-      "frame_hex": "fedcbac009000504ff020053ef"
-    },
-    {
-      "name": "set_adv_info_cmd",
-      "is_command": true,
-      "opcode": "0xc0",
-      "sn": 5,
-      "payload_hex": "020401",
-      "frame_hex": "fedcbac0c0000405020401ef"
-    },
-    {
-      "name": "notify_adv_info_cmd",
-      "is_command": true,
-      "opcode": "0xc2",
-      "sn": 6,
-      "payload_hex": "0200c5",
-      "frame_hex": "fedcbac0c20004060200c5ef"
-    },
-    {
-      "name": "request_adv_op_cmd",
-      "is_command": true,
-      "opcode": "0xc4",
-      "sn": 7,
-      "payload_hex": "01",
-      "frame_hex": "fedcbac0c400020701ef"
-    },
-    {
-      "name": "reboot_cmd",
-      "is_command": true,
-      "opcode": "0xe7",
-      "sn": 8,
-      "payload_hex": "00",
-      "frame_hex": "fedcbac0e700020800ef"
-    },
-    {
-      "name": "xm_opcode_resp",
-      "is_command": false,
-      "opcode": "0x01",
-      "sn": 9,
-      "payload_hex": "aabb",
-      "frame_hex": "fedcba00010005000901aabbef",
-      "status": 0,
-      "xm_opcode": 1
-    },
-    {
-      "name": "error_status_resp",
-      "is_command": false,
-      "opcode": "0x08",
-      "sn": 10,
-      "payload_hex": "",
-      "frame_hex": "fedcba00080002030aef",
-      "status": 3
-    }
-  ],
-  "stream_reassembly": [
-    {
-      "name": "split_mid_header_and_body",
-      "chunks_hex": [
-        "fedcbac0",
-        "03000601",
-        "ffffffff00ef"
-      ],
-      "expected_frames_hex": [
-        "fedcbac003000601ffffffff00ef"
-      ]
-    },
-    {
-      "name": "garbage_prefix_and_concatenated",
-      "chunks_hex": [
-        "deadbeeffedcbac003000601ffffffff00effedcbac0e700020200ef"
-      ],
-      "expected_frames_hex": [
-        "fedcbac003000601ffffffff00ef",
-        "fedcbac0e700020200ef"
-      ]
-    },
-    {
-      "name": "bad_end_flag_recovery",
-      "chunks_hex": [
-        "fedcbac003000601ffffffff00aafedcbac0e700020200ef"
-      ],
-      "expected_frames_hex": [
-        "fedcbac0e700020200ef"
-      ]
-    }
-  ],
-  "rcsp_auth": {
-    "auth_key_hex": "06775f87918dd423005df1d8cf0c142b",
-    "auth_addr_hex": "112233332211",
-    "reset_auth_hex": "fedcbac00600020001ef",
-    "pass_hex": "0270617373",
-    "vectors": [
-      {
-        "challenge_hex": "abb2cdc69bb454110e827441213ddc87",
-        "response_hex": "61721f97c869523ccce093d7f849ca02"
-      },
-      {
-        "challenge_hex": "67c6697351ff4aec29cdbaabf2fbe346",
-        "response_hex": "023a02126fa284879236e9da27ba0b8d"
-      },
-      {
-        "challenge_hex": "1439e36f5cb18111a44538232a5f9ee5",
-        "response_hex": "f050c81c51dea64adbc55ae692729b0c"
-      },
-      {
-        "challenge_hex": "000102030405060708090a0b0c0d0e0f",
-        "response_hex": "e5807e887bde07630b4d0e715b3e8991"
-      },
-      {
-        "challenge_hex": "7cc254f800112233445566778899c99a",
-        "response_hex": "e86b7f5608043579d40d3e576e54673b"
-      }
-    ],
-    "sequence": [
-      {
-        "dir": "host->dev",
-        "raw_hex": "fedcbac00600020001ef",
-        "note": "auth reset"
-      },
-      {
-        "dir": "host->dev",
-        "prefix_hex": "00",
-        "len": 17,
-        "note": "host_challenge[16]"
-      },
-      {
-        "dir": "dev->host",
-        "prefix_hex": "01",
-        "len": 17,
-        "note": "E1(host_challenge)[16]"
-      },
-      {
-        "dir": "host->dev",
-        "raw_hex": "0270617373",
-        "note": "pass"
-      },
-      {
-        "dir": "dev->host",
-        "prefix_hex": "00",
-        "len": 17,
-        "note": "device_challenge[16]"
-      },
-      {
-        "dir": "host->dev",
-        "prefix_hex": "01",
-        "len": 17,
-        "note": "E1(device_challenge)[16]"
-      },
-      {
-        "dir": "dev->host",
-        "raw_hex": "0270617373",
-        "note": "pass (unlocked)"
-      }
-    ]
-  },
-  "voice_modes": [
-    {
-      "name": "off",
-      "mode": 0,
-      "left_max": 16384,
-      "right_max": 16384,
-      "left_cur": 0,
-      "right_cur": 0,
-      "hex": "004000400000000000"
-    },
-    {
-      "name": "anc_mid",
-      "mode": 1,
-      "left_max": 16384,
-      "right_max": 16384,
-      "left_cur": 8192,
-      "right_cur": 8192,
-      "hex": "014000400020002000"
-    },
-    {
-      "name": "transparency_full",
-      "mode": 2,
-      "left_max": 16384,
-      "right_max": 16384,
-      "left_cur": 16384,
-      "right_cur": 16384,
-      "hex": "024000400040004000"
-    }
-  ],
-  "eq_values": [
-    {
-      "name": "classic_static",
-      "mode": 1,
-      "dynamic": false,
-      "gains": [
-        0,
-        8,
-        8,
-        4,
-        0,
-        0,
-        0,
-        0,
-        2,
-        2
-      ],
-      "hex": "0100080804000000000202"
-    },
-    {
-      "name": "custom_static_9",
-      "mode": 9,
-      "dynamic": false,
-      "gains": [
-        -12,
-        -6,
-        0,
-        3,
-        6,
-        12,
-        4,
-        -2,
-        -8,
-        1
-      ],
-      "hex": "09f4fa0003060c04fef801"
-    },
-    {
-      "name": "dynamic_mode_6",
-      "mode": 6,
-      "dynamic": true,
-      "gains": [
-        -3,
-        6,
-        -3,
-        3,
-        -2,
-        0,
-        4,
-        7,
-        9,
-        10
-      ],
-      "hex": "860afd06fd03fe000407090a"
-    }
-  ],
-  "eq_preset": {
-    "hex": "0a001f003e007d00fa01f403e807d00fa01f403e800000000000000000000000",
-    "expected_freqs": [
-      31,
-      62,
-      125,
-      250,
-      500,
-      1000,
-      2000,
-      4000,
-      8000,
-      16000
-    ],
-    "expected_presets": [
-      {
-        "mode": 0,
-        "dynamic": false,
-        "gains": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ]
-      }
-    ]
-  },
-  "adv_pushes": [
-    {
-      "name": "battery_69_discharging",
-      "hex": "020045",
-      "expected": {
-        "LeftBattery": 69,
-        "LeftCharging": false,
-        "Battery": 69,
-        "Charging": false
-      }
-    },
-    {
-      "name": "battery_83_charging",
-      "hex": "0200d3",
-      "expected": {
-        "LeftBattery": 83,
-        "LeftCharging": true,
-        "Battery": 83,
-        "Charging": true
-      }
-    },
-    {
-      "name": "c2_fixed_vid_lr_case",
-      "hex": "05d680c0e00d2200112233445502605e0065",
-      "expected": {
-        "LeftBattery": 96,
-        "LeftCharging": false,
-        "RightBattery": 94,
-        "RightCharging": false,
-        "CaseBattery": 0,
-        "CaseCharging": false,
-        "Battery": 94,
-        "Charging": false
-      }
-    },
-    {
-      "name": "c2_fixed_vid_charging_bits",
-      "hex": "05d680c0e00d2200112233445502d5dcba65",
-      "expected": {
-        "LeftBattery": 85,
-        "LeftCharging": true,
-        "RightBattery": 92,
-        "RightCharging": true,
-        "CaseBattery": 58,
-        "CaseCharging": true,
-        "Battery": 85,
-        "Charging": true
-      }
-    }
-  ],
-  "adv_info": [
-    {
-      "name": "c1_get_adv_info_lr_case",
-      "hex": "0400605e000501484f434f",
-      "expected": {
-        "LeftBattery": 96,
-        "LeftCharging": false,
-        "RightBattery": 94,
-        "RightCharging": false,
-        "CaseBattery": 0,
-        "CaseCharging": false,
-        "Battery": 94,
-        "Charging": false
-      }
-    }
-  ],
-  "rfcomm_l2cap": {
-    "crc8": [
-      {
-        "data_hex": "0bff",
-        "fcs_hex": "f4"
-      },
-      {
-        "data_hex": "033f01",
-        "fcs_hex": "d3"
-      }
-    ],
-    "uih_without_credit_hex": "0bef09fedcbaefe8",
-    "uih_with_credit_hex": "0bff0907fedcbaeff4",
-    "mcc_pn_hex": "03ef15831102f00000f303000702",
-    "mcc_msc_hex": "03ef09e305098c02",
-    "mcc_test_hex": "03ef0d230970696e6702"
-  },
-  "qcy_jl_new": {
-    "read_frame_hex": "fedcbac0ff000405fe012fef",
-    "write_anc_frame_hex": "fedcbac0ff0006021703010302ef",
-    "push_anc_frame_hex": "fedcba80ff00060c1703010302ef",
-    "target_vid_pid": {
-      "hex": "1c528079",
-      "vid": 21020,
-      "pid": 32889,
-      "is_qcy_jl_new": true
-    },
-    "anc_modes": [
-      {"name": "anc_indoor_high", "hex": "010302", "mode": "anc", "scene": "indoor", "strength": 2},
-      {"name": "off", "hex": "020000", "mode": "off", "scene": "", "strength": 0},
-      {"name": "transparency", "hex": "030104", "mode": "transparency", "scene": "", "strength": 4},
-      {"name": "anc_adaptive", "hex": "010500", "mode": "anc", "scene": "adaptive", "strength": 0}
-    ],
-    "eq_v2_default": {
-      "hex": "01aefc18006cfd9600042b00c8004800029600c8fb4f0002c7019600500002b80bf401640002e015d4fe96000260225802960002bc3490016e0003",
-      "eq_id": 1,
-      "master_db": -8.5,
-      "band_count": 8
-    },
-    "battery": {
-      "hex": "646400",
-      "expected": {
-        "LeftBattery": 100,
-        "LeftCharging": false,
-        "RightBattery": 100,
-        "RightCharging": false,
-        "CaseBattery": 0,
-        "CaseCharging": false,
-        "Battery": 100,
-        "Charging": false
-      }
-    },
-    "firmware": {
-      "hex": "02020b",
-      "expected": "2.2.11"
-    },
-    "tone_volume": {
-      "hex": "0508",
-      "volume": 5,
-      "max_volume": 8,
-      "write_hex": "05"
-    }
+ "adv_info": [
+  {
+   "expected": {
+    "Battery": 94,
+    "CaseBattery": 0,
+    "CaseCharging": false,
+    "Charging": false,
+    "LeftBattery": 96,
+    "LeftCharging": false,
+    "RightBattery": 94,
+    "RightCharging": false
+   },
+   "hex": "0400605e000501484f434f",
+   "name": "c1_get_adv_info_lr_case"
   }
+ ],
+ "adv_pushes": [
+  {
+   "expected": {
+    "Battery": 69,
+    "Charging": false,
+    "LeftBattery": 69,
+    "LeftCharging": false
+   },
+   "hex": "020045",
+   "name": "battery_69_discharging"
+  },
+  {
+   "expected": {
+    "Battery": 83,
+    "Charging": true,
+    "LeftBattery": 83,
+    "LeftCharging": true
+   },
+   "hex": "0200d3",
+   "name": "battery_83_charging"
+  },
+  {
+   "expected": {
+    "Battery": 94,
+    "CaseBattery": 0,
+    "CaseCharging": false,
+    "Charging": false,
+    "LeftBattery": 96,
+    "LeftCharging": false,
+    "RightBattery": 94,
+    "RightCharging": false
+   },
+   "hex": "05d680c0e00d2200112233445502605e0065",
+   "name": "c2_fixed_vid_lr_case"
+  },
+  {
+   "expected": {
+    "Battery": 85,
+    "CaseBattery": 58,
+    "CaseCharging": true,
+    "Charging": true,
+    "LeftBattery": 85,
+    "LeftCharging": true,
+    "RightBattery": 92,
+    "RightCharging": true
+   },
+   "hex": "05d680c0e00d2200112233445502d5dcba65",
+   "name": "c2_fixed_vid_charging_bits"
+  }
+ ],
+ "alarms": {
+  "attribute_ids": {
+   "alarm": 1,
+   "audition": 6,
+   "current_index": 2,
+   "default_bells": 5,
+   "expand_flag": 7,
+   "stop": 3,
+   "time": 0,
+   "version": 4
+  },
+  "audition": {
+   "attr_data_hex": "01020501020304",
+   "bell_index": 5,
+   "bell_type": 2,
+   "cluster": 16909060
+  },
+  "bell_arg": {
+   "can_set_interval": false,
+   "count": 5,
+   "duration": 9,
+   "index": 3,
+   "interval": 2,
+   "record_hex": "0403850289"
+  },
+  "bell_args": {
+   "payload_hex": "0403850289",
+   "read_payload_hex": "0003",
+   "set_payload_hex": "010403850289"
+  },
+  "delete": {
+   "indices": [
+    1,
+    2
+   ],
+   "payload_hex": "01020102"
+  },
+  "function": 2,
+  "list_legacy": {
+   "entry": {
+    "hour": 7,
+    "index": 1,
+    "minute": 30,
+    "name": "Wake",
+    "open": true,
+    "repeat_mode": 2
+   },
+   "payload_hex": "0001010102071e0457616b65"
+  },
+  "list_v1": {
+   "entry": {
+    "bell_cluster": 66051,
+    "bell_name": "Bells",
+    "bell_type": 3,
+    "dev_index": 1,
+    "hour": 8,
+    "index": 2,
+    "minute": 15,
+    "name": "B",
+    "open": false
+   },
+   "payload_hex": "0001020000080f01420301000102030542656c6c73"
+  },
+  "masks": {
+   "alarm_list": 146,
+   "default_bell_list": 32
+  },
+  "ops": {
+   "add_or_modify": 0,
+   "delete": 1,
+   "stop": 2
+  },
+  "repeat_mode_hints": {
+   "0": "none",
+   "1": "day",
+   "2": "week",
+   "3": "month",
+   "4": "hour"
+  },
+  "stop": {
+   "payload_hex": "02"
+  }
+ },
+ "attrs": {
+  "decoded_ids": [
+   0,
+   1,
+   4,
+   7,
+   11,
+   12,
+   13,
+   14,
+   16,
+   18,
+   19,
+   21,
+   22,
+   23,
+   24,
+   25
+  ],
+  "names_count": 28,
+  "samples": {
+   "adaptive_anc": {
+    "describe": "adaptive-anc on=True state=2 code=3",
+    "payload_hex": "010203",
+    "type": 21
+   },
+   "battery": {
+    "describe": "battery=88",
+    "payload_hex": "58",
+    "type": 0
+   },
+   "fixed_len": {
+    "describe": "dynamic-limiter (1 B)",
+    "payload_hex": "01ff",
+    "type": 16
+   },
+   "high_bass": {
+    "describe": "high&bass arg2=3 arg1=-2",
+    "payload_hex": "00000003fffffffe",
+    "type": 11
+   },
+   "phone_status": {
+    "describe": "phone-status=2",
+    "payload_hex": "02",
+    "type": 15
+   },
+   "raw_hearing": {
+    "describe": "hearing-assist: 0102",
+    "payload_hex": "0102",
+    "type": 20
+   },
+   "scene_denoise": {
+    "describe": "scene-denoise v0 balance",
+    "payload_hex": "0002",
+    "type": 23
+   },
+   "smart_no_pick": {
+    "describe": "smart-no-pick v0 op=0 on=True",
+    "payload_hex": "000001",
+    "type": 22
+   },
+   "sound_card": {
+    "describe": "sound-card kind=1 value=200",
+    "payload_hex": "0100c8",
+    "type": 19
+   },
+   "sound_card_eq": {
+    "describe": "sound-card eq gains=[10, 20, 30]",
+    "payload_hex": "030a141e",
+    "type": 18
+   },
+   "wind_noise": {
+    "describe": "wind-noise-detection v0 on",
+    "payload_hex": "0001",
+    "type": 24
+   }
+  },
+  "u8_ids": [
+   5,
+   6,
+   9,
+   10,
+   15,
+   26,
+   27
+  ],
+  "vendor_ids_count": 55
+ },
+ "eq_preset": {
+  "expected_freqs": [
+   31,
+   62,
+   125,
+   250,
+   500,
+   1000,
+   2000,
+   4000,
+   8000,
+   16000
+  ],
+  "expected_presets": [
+   {
+    "dynamic": false,
+    "gains": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "mode": 0
+   }
+  ],
+  "hex": "0a001f003e007d00fa01f403e807d00fa01f403e800000000000000000000000"
+ },
+ "eq_values": [
+  {
+   "dynamic": false,
+   "gains": [
+    0,
+    8,
+    8,
+    4,
+    0,
+    0,
+    0,
+    0,
+    2,
+    2
+   ],
+   "hex": "0100080804000000000202",
+   "mode": 1,
+   "name": "classic_static"
+  },
+  {
+   "dynamic": false,
+   "gains": [
+    -12,
+    -6,
+    0,
+    3,
+    6,
+    12,
+    4,
+    -2,
+    -8,
+    1
+   ],
+   "hex": "09f4fa0003060c04fef801",
+   "mode": 9,
+   "name": "custom_static_9"
+  },
+  {
+   "dynamic": true,
+   "gains": [
+    -3,
+    6,
+    -3,
+    3,
+    -2,
+    0,
+    4,
+    7,
+    9,
+    10
+   ],
+   "hex": "860afd06fd03fe000407090a",
+   "mode": 6,
+   "name": "dynamic_mode_6"
+  }
+ ],
+ "families": {
+  "auracast": {
+   "actions": {
+    "0": "read",
+    "1": "set",
+    "2": "notify"
+   },
+   "ops": {
+    "1": "scan-broadcast",
+    "2": "notify-broadcast-info",
+    "3": "device-state",
+    "32": "device-login",
+    "33": "modify-login-password",
+    "34": "broadcast-settings",
+    "35": "reboot-device",
+    "4": "broadcast-control",
+    "5": "notify-broadcast-state"
+   },
+   "sample": {
+    "encode_hex": "010102",
+    "op": 1,
+    "payload_hex": "0102"
+   }
+  },
+  "health": {
+   "sample_payload_hex": "aabb"
+  },
+  "translation": {
+   "ops": {
+    "0": "read-mode",
+    "1": "set-mode",
+    "2": "notify-mode",
+    "3": "push-audio",
+    "4": "check-cache",
+    "5": "notify-cache"
+   },
+   "sample": {
+    "encode_hex": "0103",
+    "op": 1,
+    "payload_hex": "03"
+   }
+  }
+ },
+ "features": {
+  "file_transfer_start": {
+   "flag": 1,
+   "path": "/music/a.mp3",
+   "payload_hex": "01000012342f6d757369632f612e6d7033",
+   "size": 4660
+  },
+  "file_transfer_stop": {
+   "payload_hex": "01",
+   "reason": 1
+  },
+  "key_functions": {
+   "0": "none",
+   "10": "volume-down",
+   "2": "voice-assistant",
+   "3": "previous-track",
+   "4": "next-track",
+   "5": "play-pause",
+   "9": "volume-up"
+  },
+  "key_settings": {
+   "items": [
+    {
+     "action": 1,
+     "function": 5,
+     "key": 1
+    },
+    {
+     "action": 4,
+     "function": 2,
+     "key": 2
+    }
+   ],
+   "payload_hex": "010105020402"
+  },
+  "light_colourful": {
+   "fields": {
+    "blue": 51,
+    "green": 34,
+    "hue": 258,
+    "light_mode": 0,
+    "luminance": 128,
+    "red": 17,
+    "saturation": 64,
+    "switch_state": 1
+   },
+   "payload_hex": "0111223300000001024080"
+  },
+  "light_scene": {
+   "fields": {
+    "light_mode": 2,
+    "scene_mode": 11,
+    "switch_state": 2
+   },
+   "payload_hex": "0a00000000000b00006464"
+  },
+  "light_scene_names": {
+   "0": "rainbow",
+   "1": "heartbeat",
+   "10": "beautiful-sunset",
+   "11": "music-rhythm",
+   "2": "candlelight",
+   "3": "night-light",
+   "4": "stage",
+   "5": "colorful-breathing",
+   "6": "red-breathing",
+   "7": "green-breathing",
+   "8": "blue-breathing",
+   "9": "green-mood"
+  }
+ },
+ "fileops": {
+  "device_extend": {
+   "delete_file": {
+    "payload_hex": "0100000001"
+   },
+   "file_transfer": {
+    "fields": {
+     "dev_handle": 7,
+     "has_crc16": true,
+     "op": 0
+    },
+    "payload_hex": "000000000701"
+   },
+   "ops": {
+    "0": "file-transfer",
+    "1": "delete-file",
+    "2": "read-file"
+   },
+   "read_file": {
+    "payload_hex": "0200000001"
+   }
+  },
+  "name_encoding": {
+   "gbk_hex": "736f6e67",
+   "unicode_hex": "5c55dc006e00ef00",
+   "unicode_prefix_hex": "5c55"
+  },
+  "read_file": {
+   "cancel": {
+    "payload_hex": "8101",
+    "reason": 1
+   },
+   "ops": {
+    "0": "start-with-name",
+    "1": "start-with-cluster",
+    "128": "stop",
+    "129": "cancel",
+    "2": "start-with-dev-and-name"
+   },
+   "stop": {
+    "payload_hex": "80"
+   },
+   "unicode_name": {
+    "fields": {
+     "name": "\u00dcn\u00ef",
+     "offset": 0,
+     "unicode": true
+    },
+    "payload_hex": "00000000005c55dc006e00ef00"
+   },
+   "with_cluster": {
+    "fields": {
+     "cluster": 3,
+     "dev_handle": 1,
+     "offset": 2
+    },
+    "payload_hex": "01000000010000000200000003"
+   },
+   "with_dev_and_name": {
+    "fields": {
+     "dev_handle": 1,
+     "name": "x",
+     "offset": 2
+    },
+    "payload_hex": "0200000001000000020178"
+   },
+   "with_name": {
+    "fields": {
+     "name": "a.mp3",
+     "offset": 256,
+     "unicode": false
+    },
+    "payload_hex": "0000000100612e6d7033"
+   }
+  }
+ },
+ "filetransfer": {
+  "data_transfer": {
+   "cancel_hex": "02",
+   "ops": {
+    "0": "params",
+    "1": "data",
+    "2": "cancel"
+   }
+  },
+  "delete_dev_file": {
+   "cluster": 168496141,
+   "dev_handle": 1,
+   "last": true,
+   "payload_hex": "0100000001020a0b0c0d",
+   "type": 2
+  },
+  "large_file_start": {
+   "crc16": 48879,
+   "path": "/music/a.mp3",
+   "payload_hex": "12345678beef2f6d757369632f612e6d7033",
+   "size": 305419896
+  },
+  "notify": {
+   "op": 1,
+   "payload_hex": "01"
+  },
+  "path_data": {
+   "fields": {
+    "dev_handle": 1,
+    "offset": 5,
+    "path": [
+     7,
+     8
+    ],
+    "read_num": 3,
+    "type": 0
+   },
+   "payload_hex": "000300050000000100080000000700000008"
+  },
+  "path_types": {
+   "0": "folder",
+   "1": "file"
+  },
+  "small_file": {
+   "add": {
+    "fields": {
+     "crc16": 43981,
+     "data_hex": "41424344",
+     "file_type": 1,
+     "offset": 0,
+     "size": 4
+    },
+    "payload_hex": "020100000004abcd41424344"
+   },
+   "delete": {
+    "fields": {
+     "file_id": 5,
+     "file_type": 1
+    },
+    "payload_hex": "04010005"
+   },
+   "ops": {
+    "0": "query",
+    "1": "read",
+    "2": "add",
+    "3": "update",
+    "4": "delete"
+   },
+   "query": {
+    "file_type": 2,
+    "payload_hex": "0002"
+   },
+   "read": {
+    "fields": {
+     "file_id": 4660,
+     "file_type": 1,
+     "flag": 1,
+     "offset": 0,
+     "size": 512
+    },
+    "payload_hex": "010112340000020001"
+   },
+   "update": {
+    "fields": {
+     "crc16": 1,
+     "data_hex": "6869",
+     "file_id": 2,
+     "file_type": 1,
+     "offset": 0,
+     "size": 2
+    },
+    "payload_hex": "030100020000000200016869"
+   }
+  }
+ },
+ "frames": [
+  {
+   "frame_hex": "fedcbac003000601ffffffff00ef",
+   "is_command": true,
+   "name": "get_target_info_cmd",
+   "opcode": "0x03",
+   "payload_hex": "ffffffff00",
+   "sn": 1
+  },
+  {
+   "frame_hex": "fedcbac007000602ff00002010ef",
+   "is_command": true,
+   "name": "get_sys_info_cmd",
+   "opcode": "0x07",
+   "payload_hex": "ff00002010",
+   "sn": 2
+  },
+  {
+   "frame_hex": "fedcbac008000d03ff0a0d014000400020002000ef",
+   "is_command": true,
+   "name": "set_sys_info_anc",
+   "opcode": "0x08",
+   "payload_hex": "ff0a0d014000400020002000",
+   "sn": 3
+  },
+  {
+   "frame_hex": "fedcbac009000504ff020053ef",
+   "is_command": true,
+   "name": "update_sys_info_push",
+   "opcode": "0x09",
+   "payload_hex": "ff020053",
+   "sn": 4
+  },
+  {
+   "frame_hex": "fedcbac0c0000405020401ef",
+   "is_command": true,
+   "name": "set_adv_info_cmd",
+   "opcode": "0xc0",
+   "payload_hex": "020401",
+   "sn": 5
+  },
+  {
+   "frame_hex": "fedcbac0c20004060200c5ef",
+   "is_command": true,
+   "name": "notify_adv_info_cmd",
+   "opcode": "0xc2",
+   "payload_hex": "0200c5",
+   "sn": 6
+  },
+  {
+   "frame_hex": "fedcbac0c400020701ef",
+   "is_command": true,
+   "name": "request_adv_op_cmd",
+   "opcode": "0xc4",
+   "payload_hex": "01",
+   "sn": 7
+  },
+  {
+   "frame_hex": "fedcbac0e700020800ef",
+   "is_command": true,
+   "name": "reboot_cmd",
+   "opcode": "0xe7",
+   "payload_hex": "00",
+   "sn": 8
+  },
+  {
+   "frame_hex": "fedcba00010005000901aabbef",
+   "is_command": false,
+   "name": "xm_opcode_resp",
+   "opcode": "0x01",
+   "payload_hex": "aabb",
+   "sn": 9,
+   "status": 0,
+   "xm_opcode": 1
+  },
+  {
+   "frame_hex": "fedcba00080002030aef",
+   "is_command": false,
+   "name": "error_status_resp",
+   "opcode": "0x08",
+   "payload_hex": "",
+   "sn": 10,
+   "status": 3
+  },
+  {
+   "frame_hex": "fedcbac004000421000102ef",
+   "is_command": true,
+   "name": "receive_speech_start",
+   "opcode": "0x04",
+   "payload_hex": "000102",
+   "sn": 33,
+   "vendor_name": "CMD_RECEIVE_SPEECH_START"
+  },
+  {
+   "frame_hex": "fedcbac005000122ef",
+   "is_command": true,
+   "name": "receive_speech_stop",
+   "opcode": "0x05",
+   "payload_hex": "",
+   "sn": 34,
+   "vendor_name": "CMD_RECEIVE_SPEECH_STOP"
+  },
+  {
+   "frame_hex": "fedcbac01100022301ef",
+   "is_command": true,
+   "name": "lrc_push_start_tts",
+   "opcode": "0x11",
+   "payload_hex": "01",
+   "sn": 35,
+   "vendor_name": "CMD_LRC_PUSH_START_TTS"
+  },
+  {
+   "frame_hex": "fedcbac0310003240000ef",
+   "is_command": true,
+   "name": "query_connected_phone_bt_info",
+   "opcode": "0x31",
+   "payload_hex": "0000",
+   "sn": 36,
+   "vendor_name": "CMD_QUERY_CONNECTED_PHONE_BT_INFO"
+  },
+  {
+   "frame_hex": "fedcbac03500052501020304ef",
+   "is_command": true,
+   "name": "auracast_assistant",
+   "opcode": "0x35",
+   "payload_hex": "01020304",
+   "sn": 37,
+   "vendor_name": "CMD_AURACAST_ASSISTANT"
+  },
+  {
+   "frame_hex": "fedcbac0d80003260100ef",
+   "is_command": true,
+   "name": "set_device_storage",
+   "opcode": "0xD8",
+   "payload_hex": "0100",
+   "sn": 38,
+   "vendor_name": "CMD_SET_DEVICE_STORAGE"
+  },
+  {
+   "frame_hex": "fedcbac0f00003271020ef",
+   "is_command": true,
+   "name": "app_custom_0xf0",
+   "opcode": "0xF0",
+   "payload_hex": "1020",
+   "sn": 39,
+   "vendor_name": "CMD_CUSTOM"
+  },
+  {
+   "frame_hex": "fedcbac0ff000328f6f0ef",
+   "is_command": true,
+   "name": "extra_custom_0xff",
+   "opcode": "0xFF",
+   "payload_hex": "f6f0",
+   "sn": 40,
+   "vendor_name": "CMD_EXTRA_CUSTOM"
+  }
+ ],
+ "music": {
+  "id3": {
+   "attrs": [
+    {
+     "payload_hex": "5469746c65",
+     "type": 0
+    },
+    {
+     "payload_hex": "417274697374",
+     "type": 1
+    },
+    {
+     "payload_hex": "416c62756d",
+     "type": 2
+    },
+    {
+     "payload_hex": "0078",
+     "type": 6
+    },
+    {
+     "payload_hex": "01",
+     "type": 7
+    },
+    {
+     "payload_hex": "0000fde8",
+     "type": 8
+    }
+   ],
+   "expected": {
+    "album": "Album",
+    "artist": "Artist",
+    "current_time": 65,
+    "playing": true,
+    "title": "Title",
+    "total_time": 120
+   }
+  },
+  "name_utf16": {
+   "encoding": 0,
+   "index": 7,
+   "name": "Song",
+   "payload_hex": "000000070053006f006e006700"
+  },
+  "play_modes": {
+   "0": "loop-all",
+   "1": "loop-single",
+   "2": "sequential",
+   "3": "random",
+   "4": "loop-folder"
+  },
+  "status": {
+   "fields": {
+    "current": 30,
+    "device": 2,
+    "playing": true,
+    "total": 120
+   },
+   "payload_hex": "010000001e0000007802"
+  }
+ },
+ "ota": {
+  "content_size": {
+   "payload_hex": "0001000000002000",
+   "progress": 8192,
+   "size": 65536
+  },
+  "e2_errors": {
+   "1": "SUB_ERR_DEVICE_LOW_VOLTAGE",
+   "2": "SUB_ERR_CHECK_UPGRADE_FILE",
+   "3": "SUB_ERR_UPGRADE_FILE_VERSION_SAME",
+   "4": "SUB_ERR_TWS_NOT_CONNECT",
+   "5": "SUB_ERR_HEADSET_NOT_IN_CHARGING_BIN",
+   "6": "SUB_ERR_OTA_IN_PROGRESS",
+   "7": "SUB_ERR_DEVICE_IN_DOUBLE_CONNECTION"
+  },
+  "e6_errors": {
+   "1": "SUB_ERR_CHECK_RECEIVED_DATA_FAILED",
+   "2": "SUB_ERR_OTA_FAILED",
+   "3": "SUB_ERR_UPGRADE_KEY_NOT_MATCH",
+   "4": "SUB_ERR_CHECK_UPGRADE_FILE",
+   "5": "SUB_ERR_UPGRADE_TYPE_NOT_MATCH",
+   "6": "SUB_ERR_UPGRADE_DATA_LEN",
+   "7": "SUB_ERR_UPGRADE_FLASH_READ",
+   "8": "SUB_ERR_UPGRADE_CMD_TIMEOUT",
+   "9": "SUB_ERR_UPGRADE_SAME_FILE"
+  },
+  "flow": {
+   "firmware_hex": "0001020304050607",
+   "flag_length": 8,
+   "flag_offset": 0,
+   "steps": [
+    {
+     "dir": "host",
+     "opcode": "0xE1",
+     "payload_hex": ""
+    },
+    {
+     "dir": "device",
+     "opcode": "0xE1",
+     "payload_hex": "000000000008",
+     "status": 0
+    },
+    {
+     "dir": "host",
+     "opcode": "0xE2",
+     "payload_hex": "0001020304050607"
+    },
+    {
+     "dir": "device",
+     "opcode": "0xE2",
+     "payload_hex": "00",
+     "status": 0
+    },
+    {
+     "dir": "host",
+     "opcode": "0xE3",
+     "payload_hex": ""
+    },
+    {
+     "dir": "device",
+     "opcode": "0xE3",
+     "payload_hex": "00",
+     "status": 0
+    },
+    {
+     "dir": "device",
+     "opcode": "0xE8",
+     "payload_hex": "0000000800000000",
+     "status": 0
+    },
+    {
+     "dir": "device",
+     "opcode": "0xE5",
+     "payload_hex": "000000000004",
+     "status": 0
+    },
+    {
+     "dir": "host",
+     "opcode": "0xE5",
+     "payload_hex": "00010203"
+    },
+    {
+     "dir": "device",
+     "opcode": "0xE5",
+     "payload_hex": "000000040004",
+     "status": 0
+    },
+    {
+     "dir": "host",
+     "opcode": "0xE5",
+     "payload_hex": "04050607"
+    },
+    {
+     "dir": "device",
+     "opcode": "0xE5",
+     "payload_hex": "000000000000",
+     "status": 0
+    },
+    {
+     "dir": "host",
+     "opcode": "0xE5",
+     "payload_hex": ""
+    },
+    {
+     "dir": "host",
+     "opcode": "0xE6",
+     "payload_hex": ""
+    },
+    {
+     "dir": "device",
+     "opcode": "0xE6",
+     "payload_hex": "00",
+     "status": 0
+    },
+    {
+     "dir": "host",
+     "opcode": "0xE7",
+     "payload_hex": "00"
+    },
+    {
+     "dir": "device",
+     "opcode": "0xE7",
+     "payload_hex": "",
+     "status": 0
+    }
+   ]
+  },
+  "get_file_offset_response": {
+   "length": 16,
+   "offset": 16,
+   "payload_hex": "000000100010"
+  },
+  "inquire_response": {
+   "can_update": 0,
+   "payload_hex": "00"
+  },
+  "opcodes": {
+   "content_size": 232,
+   "enter": 227,
+   "exit": 228,
+   "get_file_offset": 225,
+   "inquire": 226,
+   "reboot": 231,
+   "send_block": 229,
+   "status": 230
+  },
+  "reboot_payload_hex": "00",
+  "roles": {
+   "device_to_host": [
+    "0xE5",
+    "0xE8"
+   ],
+   "host_to_device": [
+    "0xE1",
+    "0xE2",
+    "0xE3",
+    "0xE4",
+    "0xE6",
+    "0xE7"
+   ]
+  },
+  "send_block_complete": {
+   "length": 0,
+   "offset": 0,
+   "payload_hex": "000000000000"
+  },
+  "send_block_request": {
+   "length": 256,
+   "offset": 1024,
+   "payload_hex": "000004000100"
+  }
+ },
+ "public_settings": {
+  "brightness_set": {
+   "data_hex": "64",
+   "func_version": 0,
+   "function": 1,
+   "op": 1,
+   "payload_hex": "000001000164",
+   "version": 0
+  },
+  "flashlight_read": {
+   "function": 2,
+   "op": 0,
+   "payload_hex": "0000020000"
+  },
+  "functions": {
+   "1": "brightness",
+   "2": "flashlight",
+   "3": "bound-device-state",
+   "4": "using-resource",
+   "5": "4g-network",
+   "6": "replace-tone-file",
+   "7": "screen-info",
+   "8": "sdk-message"
+  },
+  "ops": {
+   "0": "read",
+   "1": "set",
+   "2": "notify"
+  }
+ },
+ "qcy_jl_new": {
+  "anc_modes": [
+   {
+    "hex": "010302",
+    "mode": "anc",
+    "name": "anc_indoor_high",
+    "scene": "indoor",
+    "strength": 2
+   },
+   {
+    "hex": "020000",
+    "mode": "off",
+    "name": "off",
+    "scene": "",
+    "strength": 0
+   },
+   {
+    "hex": "030104",
+    "mode": "transparency",
+    "name": "transparency",
+    "scene": "",
+    "strength": 4
+   },
+   {
+    "hex": "010500",
+    "mode": "anc",
+    "name": "anc_adaptive",
+    "scene": "adaptive",
+    "strength": 0
+   }
+  ],
+  "battery": {
+   "expected": {
+    "Battery": 100,
+    "CaseBattery": 0,
+    "CaseCharging": false,
+    "Charging": false,
+    "LeftBattery": 100,
+    "LeftCharging": false,
+    "RightBattery": 100,
+    "RightCharging": false
+   },
+   "hex": "646400"
+  },
+  "eq_v2_default": {
+   "band_count": 8,
+   "eq_id": 1,
+   "hex": "01aefc18006cfd9600042b00c8004800029600c8fb4f0002c7019600500002b80bf401640002e015d4fe96000260225802960002bc3490016e0003",
+   "master_db": -8.5
+  },
+  "firmware": {
+   "expected": "2.2.11",
+   "hex": "02020b"
+  },
+  "push_anc_frame_hex": "fedcba80ff00060c1703010302ef",
+  "read_frame_hex": "fedcbac0ff000405fe012fef",
+  "target_vid_pid": {
+   "hex": "1c528079",
+   "is_qcy_jl_new": true,
+   "pid": 32889,
+   "vid": 21020
+  },
+  "tone_volume": {
+   "hex": "0508",
+   "max_volume": 8,
+   "volume": 5,
+   "write_hex": "05"
+  },
+  "write_anc_frame_hex": "fedcbac0ff0006021703010302ef"
+ },
+ "rcsp_auth": {
+  "auth_addr_hex": "112233332211",
+  "auth_key_hex": "06775f87918dd423005df1d8cf0c142b",
+  "pass_hex": "0270617373",
+  "reset_auth_hex": "fedcbac00600020001ef",
+  "sequence": [
+   {
+    "dir": "host->dev",
+    "note": "auth reset",
+    "raw_hex": "fedcbac00600020001ef"
+   },
+   {
+    "dir": "host->dev",
+    "len": 17,
+    "note": "host_challenge[16]",
+    "prefix_hex": "00"
+   },
+   {
+    "dir": "dev->host",
+    "len": 17,
+    "note": "E1(host_challenge)[16]",
+    "prefix_hex": "01"
+   },
+   {
+    "dir": "host->dev",
+    "note": "pass",
+    "raw_hex": "0270617373"
+   },
+   {
+    "dir": "dev->host",
+    "len": 17,
+    "note": "device_challenge[16]",
+    "prefix_hex": "00"
+   },
+   {
+    "dir": "host->dev",
+    "len": 17,
+    "note": "E1(device_challenge)[16]",
+    "prefix_hex": "01"
+   },
+   {
+    "dir": "dev->host",
+    "note": "pass (unlocked)",
+    "raw_hex": "0270617373"
+   }
+  ],
+  "vectors": [
+   {
+    "challenge_hex": "abb2cdc69bb454110e827441213ddc87",
+    "response_hex": "61721f97c869523ccce093d7f849ca02"
+   },
+   {
+    "challenge_hex": "67c6697351ff4aec29cdbaabf2fbe346",
+    "response_hex": "023a02126fa284879236e9da27ba0b8d"
+   },
+   {
+    "challenge_hex": "1439e36f5cb18111a44538232a5f9ee5",
+    "response_hex": "f050c81c51dea64adbc55ae692729b0c"
+   },
+   {
+    "challenge_hex": "000102030405060708090a0b0c0d0e0f",
+    "response_hex": "e5807e887bde07630b4d0e715b3e8991"
+   },
+   {
+    "challenge_hex": "7cc254f800112233445566778899c99a",
+    "response_hex": "e86b7f5608043579d40d3e576e54673b"
+   }
+  ]
+ },
+ "reference": {
+  "chip_flags": {
+   "4": "JL_CHIP_FLAG_697X_TWS_HEADSET",
+   "9": "JL_CHIP_FLAG_701X_WATCH"
+  },
+  "device_types": {
+   "2": "JL_DEVICE_TYPE_TWS_HEADSET_V1"
+  },
+  "errors": {
+   "0": "ERR_NONE",
+   "4097": "SUB_ERR_PARAMETER"
+  },
+  "group_sizes": {
+   "ADV_TYPES": 11,
+   "ATTR_TYPES": 22,
+   "FUNCTION_CMDS": 35,
+   "SYS_INFO_ATTRS": 55,
+   "SYS_INFO_FUNCTIONS": 12
+  },
+  "local_aliases": {
+   "CMD_APP_CUSTOM": "CMD_CUSTOM",
+   "CMD_CUSTOM": "CMD_EXTRA_CUSTOM",
+   "CMD_SETTINGS_MTU": "CMD_SETTINGS_COMMUNICATION_MTU"
+  },
+  "name_collisions": [
+   "0xF0",
+   "0xFF"
+  ],
+  "opcode_count": 70,
+  "opcodes": {
+   "0x06": "CMD_DISCONNECT_CLASSIC_BLUETOOTH",
+   "0x11": "CMD_LRC_PUSH_START_TTS",
+   "0x35": "CMD_AURACAST_ASSISTANT",
+   "0xD8": "CMD_SET_DEVICE_STORAGE",
+   "0xF0": "CMD_CUSTOM",
+   "0xFF": "CMD_EXTRA_CUSTOM"
+  },
+  "ota_opcodes": {
+   "225": "CMD_OTA_GET_DEVICE_UPDATE_FILE_INFO_OFFSET",
+   "240": "CMD_CUSTOM"
+  },
+  "project_codes": {
+   "jl_sdk_ac697_publish": 4
+  },
+  "snapshot_version": 1,
+  "sources": {
+   "ota_artifact": "libs/jl_bt_ota_V1.11.0_11015-release.aar",
+   "ota_ios_repo": "https://github.com/Jieli-Tech/iOS-JL_OTA",
+   "ota_repo": "https://github.com/Jieli-Tech/Android-JL_OTA",
+   "rcsp_artifact": "libs/jl_bluetooth_rcsp_V4.2.0_40250-release.aar",
+   "rcsp_ios_repo": "https://github.com/Jieli-Tech/ios-JL_Bluetooth",
+   "rcsp_repo": "https://github.com/Jieli-Tech/Android-JL_Bluetooth"
+  }
+ },
+ "rfcomm_l2cap": {
+  "crc8": [
+   {
+    "data_hex": "0bff",
+    "fcs_hex": "f4"
+   },
+   {
+    "data_hex": "033f01",
+    "fcs_hex": "d3"
+   }
+  ],
+  "mcc_msc_hex": "03ef09e305098c02",
+  "mcc_pn_hex": "03ef15831102f00000f303000702",
+  "mcc_test_hex": "03ef0d230970696e6702",
+  "uih_with_credit_hex": "0bff0907fedcbaeff4",
+  "uih_without_credit_hex": "0bef09fedcbaefe8"
+ },
+ "stream_reassembly": [
+  {
+   "chunks_hex": [
+    "fedcbac0",
+    "03000601",
+    "ffffffff00ef"
+   ],
+   "expected_frames_hex": [
+    "fedcbac003000601ffffffff00ef"
+   ],
+   "name": "split_mid_header_and_body"
+  },
+  {
+   "chunks_hex": [
+    "deadbeeffedcbac003000601ffffffff00effedcbac0e700020200ef"
+   ],
+   "expected_frames_hex": [
+    "fedcbac003000601ffffffff00ef",
+    "fedcbac0e700020200ef"
+   ],
+   "name": "garbage_prefix_and_concatenated"
+  },
+  {
+   "chunks_hex": [
+    "fedcbac003000601ffffffff00aafedcbac0e700020200ef"
+   ],
+   "expected_frames_hex": [
+    "fedcbac0e700020200ef"
+   ],
+   "name": "bad_end_flag_recovery"
+  }
+ ],
+ "version": 1,
+ "voice_modes": [
+  {
+   "hex": "004000400000000000",
+   "left_cur": 0,
+   "left_max": 16384,
+   "mode": 0,
+   "name": "off",
+   "right_cur": 0,
+   "right_max": 16384
+  },
+  {
+   "hex": "014000400020002000",
+   "left_cur": 8192,
+   "left_max": 16384,
+   "mode": 1,
+   "name": "anc_mid",
+   "right_cur": 8192,
+   "right_max": 16384
+  },
+  {
+   "hex": "024000400040004000",
+   "left_cur": 16384,
+   "left_max": 16384,
+   "mode": 2,
+   "name": "transparency_full",
+   "right_cur": 16384,
+   "right_max": 16384
+  }
+ ]
 }

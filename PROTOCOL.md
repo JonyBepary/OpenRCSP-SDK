@@ -805,9 +805,9 @@ buds connected (no BlueZ transition fires in that case).
 | Preset table values | **[S]**, cross-checked against capture |
 | TargetInfo LTV map + real values | **verified** |
 | ANC VoiceMode layout | **[S]** (read/write paths traced) |
-| Our own SPP request/response cycle | **not yet** — device gated (§11.1) |
+| Our own SPP request/response cycle | **verified** — kernel RFCOMM + RcspAuth (§11.1/§11.2) |
 | BLE RCSP | present but inert **[V]** |
-| Auth handshake (`RcspAuth`) | not needed here; native/obfuscated, unreversed |
+| Auth handshake (`RcspAuth`) | **verified** — E1/SAFER+, `jieli_auth.py` (§11.1) |
 
 ---
 
@@ -835,7 +835,7 @@ Captured hashes: `base.apk`
 
 ---
 
-## 14. QCY `JL_NEW` (`CMD_CUSTOM = 0xFF` tunnel)  **[V]**
+## 14. QCY `JL_NEW` (`0xFF` custom tunnel)  **[V]**
 
 Verified live on **QCY MeloBuds N20 Pro** (`HT20S`, JieLi `0x05D6`, Bluetooth 6.0 /
 `LMP 0x0E`, QCY VID `0x521C`, PID `0x8079`, firmware `2.2.11`, anonymized example
@@ -887,3 +887,851 @@ auto-registers via `@register_dialect` so `select_dialect()` chooses it automati
 | `0x01` | `0x04` anti-wind / `0x05` adaptive | `0x00` | Wind / Adaptive ANC |
 | `0x02` | `0x00` | `0x00` | Off |
 | `0x03` | `0x01` | `0x04` | Transparency |
+
+---
+
+## 15. Vendor reference tables (official JieLi SDKs)
+
+Generated from the **official** SDK artifacts with jadx, snapshot committed at
+`spec/jieli_reference.json` and exposed as data + helpers in
+`openrcsp_sdk/reference.py` (regenerate with `spec/tools/gen_reference.py`).
+
+| Source | Artifact | What it gives us |
+|---|---|---|
+| [Android-JL_Bluetooth](https://github.com/Jieli-Tech/Android-JL_Bluetooth) | `jl_bluetooth_rcsp_V4.2.0_40250-release.aar` | RCSP opcodes, `AttrAndFunCode`, `ErrorCode`, `StateCode`, `JLChipFlag`, `JL_DeviceType` |
+| [ios-JL_Bluetooth](https://github.com/Jieli-Tech/ios-JL_Bluetooth) | `JL_OTALib.framework` + docs | protocol mirror (Swift/ObjC), cross-check |
+| [Android-JL_OTA](https://github.com/Jieli-Tech/Android-JL_OTA) | `jl_bt_ota_V1.11.0_11015-release.aar` | OTA opcodes/errors/states, `JL_Constant` framing |
+| [iOS-JL_OTA](https://github.com/Jieli-Tech/iOS-JL_OTA) | `JL_OTALib.framework` | OTA protocol mirror |
+
+Coverage now in-tree: **70 RCSP opcodes**, 22 `ATTR_TYPE_*`,
+55 `SYS_INFO_ATTR_*`, 12 `SYS_INFO_FUNCTION_*`,
+35 `FUNCTION_*` sub-commands, 11 `ADV_TYPE_*`,
+72 error codes, 16 chip flags, 7 device
+types, 20 OTA opcodes.
+
+### 15.1 Naming policy
+
+`reference.OPCODES` holds the **vendor-canonical** name for every opcode;
+`protocol.py` defines every vendor name with the vendor value, and keeps
+OpenRCSP's historical shorter names as aliases (`reference.LOCAL_ALIASES`), e.g.
+`CMD_SETTINGS_MTU` == `CMD_SETTINGS_COMMUNICATION_MTU` == `0xD1`.
+
+One deliberate divergence, documented in `reference.NAME_COLLISIONS`:
+
+| Opcode | Vendor name | OpenRCSP |
+|---|---|---|
+| `0xFF` | `CMD_EXTRA_CUSTOM` | `CMD_CUSTOM` (kept for compatibility) **and** `CMD_EXTRA_CUSTOM` |
+| `0xF0` | `CMD_CUSTOM` | `CMD_APP_CUSTOM` |
+
+`CMD_CUSTOM` therefore stays `0xFF` (app/QCY tunnel) so existing callers keep
+working; use `reference.opcode_name()` for the vendor spelling and
+`CMD_APP_CUSTOM` for the vendor's `0xF0` command.
+
+Note `0x06` is `CMD_DISCONNECT_CLASSIC_BLUETOOTH` in the opcode table **and** the
+auth-reset frame the OTA/auth layer sends (`jieli_auth.RESET_AUTH`); both facts
+are in §11.1.
+
+### 15.2 Chip flags (`JLChipFlag`)
+
+| Flag | Name |
+|---|---|
+| 0 | `JL_CHIP_FLAG_692X_AI_SOUNDBOX` |
+| 1 | `JL_CHIP_FLAG_692X_ST_SOUNDBOX` |
+| 2 | `JL_CHIP_FLAG_693X_TWS_HEADSET` |
+| 3 | `JL_CHIP_FLAG_695X_CHARGINGBIN` |
+| 4 | `JL_CHIP_FLAG_697X_TWS_HEADSET` |
+| 5 | `JL_CHIP_FLAG_696X_SOUNDBOX` |
+| 6 | `JL_CHIP_FLAG_696X_TWS_SOUNDBOX` |
+| 7 | `JL_CHIP_FLAG_695X_SOUND_CARD` |
+| 8 | `JL_CHIP_FLAG_695X_WATCH` |
+| 9 | `JL_CHIP_FLAG_701X_WATCH` |
+| 10 | `JL_CHIP_FLAG_MANIFEST_EARPHONE` |
+| 11 | `JL_CHIP_FLAG_MANIFEST_SOUNDBOX` |
+| 12 | `JL_COLOR_SCREEN_CHARGING_CASE` |
+| 13 | `JL_CHIP_FLAG_707N_WATCH` |
+| 14 | `JL_CHIP_FLAG_DONGLE_SDK` |
+| 254 | `COMMON_SDK` |
+
+`reference.chip_flag_from_project_code()` maps the `projectCode` LTV (type 12)
+onto these flags — e.g. `jl_sdk_ac697_publish` → **4** (`JL_CHIP_FLAG_697X_TWS_HEADSET`,
+the HOCO EQ34). `dialect.select_dialect(..., chip_flag=…)` uses
+`DialectCapabilities.chip_flags` (empty = any chip, so existing dialects are
+unaffected) so chipset-specific quirk handling can be added without vendor
+`if/else` in the daemon.
+
+### 15.3 OTA opcodes (`jl_bt_ota`)
+
+| Opcode | Vendor name |
+|---|---|
+| 0x01 | `CMD_DATA` |
+| 0x02 | `CMD_GET_TARGET_FEATURE_MAP` |
+| 0x03 | `CMD_GET_TARGET_INFO` |
+| 0x06 | `CMD_DISCONNECT_CLASSIC_BLUETOOTH` |
+| 0x0B | `CMD_SWITCH_DEVICE_REQUEST` |
+| 0xC2 | `CMD_ADV_DEVICE_NOTIFY` |
+| 0xC3 | `CMD_ADV_NOTIFY_SETTINGS` |
+| 0xC4 | `CMD_ADV_DEV_REQUEST_OPERATION` |
+| 0xD1 | `CMD_SETTINGS_COMMUNICATION_MTU` |
+| 0xD4 | `CMD_GET_DEV_MD5` |
+| 0xE1 | `CMD_OTA_GET_DEVICE_UPDATE_FILE_INFO_OFFSET` |
+| 0xE2 | `CMD_OTA_INQUIRE_DEVICE_IF_CAN_UPDATE` |
+| 0xE3 | `CMD_OTA_ENTER_UPDATE_MODE` |
+| 0xE4 | `CMD_OTA_EXIT_UPDATE_MODE` |
+| 0xE5 | `CMD_OTA_SEND_FIRMWARE_UPDATE_BLOCK` |
+| 0xE6 | `CMD_OTA_GET_DEVICE_REFRESH_FIRMWARE_STATUS` |
+| 0xE7 | `CMD_REBOOT_DEVICE` |
+| 0xE8 | `CMD_OTA_NOTIFY_UPDATE_CONTENT_SIZE` |
+| 0xF0 | `CMD_CUSTOM` |
+| 0xFF | `CMD_EXTRA_CUSTOM` |
+
+### 15.4 Status / error codes
+
+`ERRORS` maps both category codes (`ERR_NONE 0`, `ERR_COMMON 1`, …, `ERR_AURACAST_BROADCAST 7`)
+and the `SUB_ERR_*` range (4096+). `reference.describe_status(code)` is used by
+`client.py`, `transport_spp.py` and the daemon so logs and UI show
+`status=0x1001 SUB_ERR_PARAMETER` instead of a bare hex byte.
+
+---
+
+## 16. OTA — firmware update (0xE1–0xE8)
+
+Derived from the official `jl_bt_ota_V1.11.0_11015` (`com.jieli.jl_bt_ota`):
+command parameters, `OtaCmdHandler` response parsing, the error mapping in
+`RcspOTA.convertCmdE2Error` / `convertCmdE6Error`, and the orchestration in
+`BluetoothOTAManager` (`upgradeStep04`). Implemented in
+`openrcsp_sdk/ota.py`, golden vectors in `spec/test_vectors.json` (`ota`).
+
+### 16.1 The update is **device-driven**
+
+The earbuds pull the image; the host never pushes blocks. A "host pushes
+blocks" implementation stalls, which is the classic JieLi OTA mistake.
+
+```
+host  0xE1 GetFileOffset        ─────────────▶   (empty request)
+host  ◀─────────────  u32 flag_offset + u16 flag_len
+host  read flag bytes from the update FILE
+host  0xE2 InquireUpdate(flag)  ─────────────▶
+host  ◀─────────────  u8 0 = updatable, 1..7 = reason
+host  0xE3 EnterUpdateMode      ─────────────▶
+host  ◀─────────────  u8
+
+      ┌──────────── device pulls ────────────┐
+      │ 0xE8 ContentSize   u32 total[,u32 progress]   (device → host)
+      │ 0xE5 SendBlock     u32 offset + u16 len       (device → host)
+      │ host replies with the firmware bytes at that window
+      │ … until the device asks with offset=0 len=0 (complete)
+      └──────────────────────────────────────┘
+
+host  0xE6 QueryStatus          ─────────────▶
+host  ◀─────────────  u8 0 = success, 1..9 = reason
+host  0xE7 Reboot(0)            ─────────────▶
+```
+
+### 16.2 Payloads
+
+| Opcode | Direction | Request payload | Response payload |
+|---|---|---|---|
+| `0xE1` GetFileOffset | host → dev | *empty* | `u32 offset` + `u16 len` (≥6 bytes) |
+| `0xE2` InquireUpdate | host → dev | flag bytes read from the file | `u8` can-update |
+| `0xE3` EnterUpdateMode | host → dev | *empty* | `u8` |
+| `0xE4` ExitUpdateMode | host → dev | *empty* | `u8` result |
+| `0xE5` SendBlock | **dev → host** | `u32 offset` + `u16 len` | firmware bytes (raw) |
+| `0xE6` QueryStatus | host → dev | *empty* | `u8` result |
+| `0xE7` Reboot | host → dev | `u8` 0 = reboot, 1 = power off | *empty* |
+| `0xE8` ContentSize | **dev → host** | `u32 total` [, `u32 progress`] | *empty* |
+
+`offset == 0 and len == 0` in `0xE5` is the completion marker: reply with an
+empty success and query `0xE6`.
+
+The **file flag** is a small header inside the update file at
+`(flag_offset, flag_len)`; it is what the device checks before allowing the
+update. Read it locally with bounds checks (vendor `OtaDataCache`).
+
+### 16.3 Inquire (0xE2) error codes
+
+| Code | Meaning |
+|---|---|
+| 1 | `SUB_ERR_DEVICE_LOW_VOLTAGE` |
+| 2 | `SUB_ERR_CHECK_UPGRADE_FILE` |
+| 3 | `SUB_ERR_UPGRADE_FILE_VERSION_SAME` |
+| 4 | `SUB_ERR_TWS_NOT_CONNECT` |
+| 5 | `SUB_ERR_HEADSET_NOT_IN_CHARGING_BIN` |
+| 6 | `SUB_ERR_OTA_IN_PROGRESS` |
+| 7 | `SUB_ERR_DEVICE_IN_DOUBLE_CONNECTION` |
+| other | `SUB_ERR_OTA_FAILED` |
+
+### 16.4 Status (0xE6) error codes
+
+| Code | Meaning |
+|---|---|
+| 1 | `SUB_ERR_CHECK_RECEIVED_DATA_FAILED` |
+| 2 | `SUB_ERR_OTA_FAILED` |
+| 3 | `SUB_ERR_UPGRADE_KEY_NOT_MATCH` |
+| 4 | `SUB_ERR_CHECK_UPGRADE_FILE` |
+| 5 | `SUB_ERR_UPGRADE_TYPE_NOT_MATCH` |
+| 6 | `SUB_ERR_UPGRADE_DATA_LEN` |
+| 7 | `SUB_ERR_UPGRADE_FLASH_READ` |
+| 8 | `SUB_ERR_UPGRADE_CMD_TIMEOUT` |
+| 9 | `SUB_ERR_UPGRADE_SAME_FILE` |
+| other | `SUB_ERR_UPGRADE_UNKNOWN` |
+
+### 16.5 Using it
+
+```python
+from openrcsp_sdk import ota
+
+sm = ota.OtaStateMachine(ota.UpdateFile(path="/path/firmware.bin"))
+while not (sm.done or sm.failed):
+    request = sm.next_request()
+    if request is not None:                      # host → device
+        frame = link.request(request.opcode, request.payload)
+        sm.on_response(frame)
+    for device_frame in link.drain():            # device → host (0xE5 / 0xE8)
+        reply = sm.on_device_request(device_frame)
+        if reply is not None:
+            link.send_frame(reply)
+    print(f"{sm.progress.percent}% (block {sm.progress.blocks})")
+```
+
+`OtaStateMachine` is transport-agnostic (no I/O): the caller supplies frames and
+sends the replies. `sm.progress` exposes phase, percent, block count and the
+last vendor error name.
+
+### 16.6 Notes and limits
+
+* Block lengths are chosen by the **device**; the host only serves windows, so a
+  small ATT MTU matters for the *reply* size, not for flow control.
+* The vendor SDK can resume from a `progress` value in `0xE8`; this
+  implementation records it (`sm.progress.sent`) but always serves the window the
+  device asks for, which is what the device expects after a resume.
+* `0xE4 ExitUpdateMode` exists for aborting; the state machine does not send it
+  automatically on failure (the caller decides, matching the vendor behaviour).
+* Signature / checksum validation of the image is the **device's** job; the vendor
+  host SDK does not pre-validate the file beyond reading it.
+
+---
+
+## 17. Feature payloads (verified on Android **and** iOS)
+
+`openrcsp_sdk/commands.py`. Layouts are cross-checked between the Android RCSP
+SDK (`RcspEventHandler` parse + `LightControlInfo.toByteArray()`) and the iOS
+Mach-O selectors (see §18), so field order and bit packing are not guesses.
+
+### 17.1 Light control — attribute 7, 11 bytes
+
+| Offset | Field | Notes |
+|---|---|---|
+| 0 | `switch_state` (bits 0-1) \| `light_mode` << 2 (bits 2-3) | vendor: `state \| (mode << 2)` |
+| 1 | red | |
+| 2 | green | |
+| 3 | blue | |
+| 4 | `twinkle_mode` | iOS: `flashIndex` |
+| 5 | `twinkle_freq` | iOS: `flashFreq` |
+| 6 | `scene_mode` | iOS: `sceneIndex` |
+| 7-8 | `hue` (`u16 BE`) | |
+| 9 | `saturation` | |
+| 10 | `luminance` | |
+
+States: `0` off, `1` on, `2` setting (live preview).
+Modes: `0` colourful, `1` twinkle, `2` scene.
+
+Twinkle colours:
+
+| Value | Name |
+|---|---|
+| 0 | `colourful` |
+| 1 | `red` |
+| 2 | `orange` |
+| 3 | `yellow` |
+| 4 | `green` |
+| 5 | `cyan` |
+| 6 | `blue` |
+| 7 | `purple` |
+
+Twinkle frequencies:
+
+| Value | Name |
+|---|---|
+| 0 | `fast` |
+| 1 | `slow` |
+| 2 | `breathe` |
+| 3 | `music` |
+
+Scenes:
+
+| Value | Name |
+|---|---|
+| 0 | `rainbow` |
+| 1 | `heartbeat` |
+| 2 | `candlelight` |
+| 3 | `night-light` |
+| 4 | `stage` |
+| 5 | `colorful-breathing` |
+| 6 | `red-breathing` |
+| 7 | `green-breathing` |
+| 8 | `blue-breathing` |
+| 9 | `green-mood` |
+| 10 | `beautiful-sunset` |
+| 11 | `music-rhythm` |
+
+```python
+from openrcsp_sdk import commands as C
+state = C.LightState.scene(11)          # music rhythm
+attr = state.to_attr()                  # Attr(7, 11 bytes) for 0x08 SetSysInfo
+C.LightState.decode(attr.data).describe()
+# 'state=on mode=scene music-rhythm hsl=0,255,255'
+```
+
+### 17.2 Key settings — 3-byte triples
+
+`{key, action, function}` repeated, as parsed by `ParseHelper.b()` and built by
+the iOS `cmdHeadsetKeySettingKey:Action:Function:` selector.
+
+| Field | Values |
+|---|---|
+| key | `1` left, `2` right |
+| action | `1` single-click, `2` double-click, `3` triple-click, `4` long-press |
+| function | `0` none, `2` voice-assistant, `3` previous-track, `4` next-track, `5` play-pause, `9` volume-up, `10` volume-down |
+
+Function codes come from the app's chip capability JSON
+(`assets/ac697x_headset_json.txt`); the wire encoding itself is the triple.
+
+### 17.3 File transfer — 0x16 start / 0x17 stop
+
+| Opcode | Payload |
+|---|---|
+| `0x16` StartFileTransfer | `flag u8` + `size u32 BE` + `path` (UTF-8, **no length prefix**) |
+| `0x17` StopFileTransfer | `reason u8` |
+
+```python
+C.FileTransferStart(path="/music/a.mp3", size=0x1234).encode()
+# b'\x01\x00\x00\x124/music/a.mp3'
+```
+
+---
+
+## 18. iOS SDK surface (from the Mach-O binaries)
+
+The iOS SDKs ship as `.xcframework` Mach-O binaries with no sources, so they were
+decompiled statically: section table (`__objc_classname`, `__objc_methname`,
+`__objc_methtype`, `__cstring`) and the symbol table, via
+`spec/tools/macho_extract.py` (pure stdlib). The pruned inventory is committed as
+`spec/ios_reference.json`.
+
+| Framework (arm64) | ObjC classes | Selectors | What it confirms |
+|---|---|---|---|
+| `JL_BLEKit` (ios-JL_Bluetooth) | 282 | 4444 | RCSP feature surface, EQ/ANC models, settings delegates |
+| `JL_OTALib` (ios-JL_Bluetooth / iOS-JL_OTA) | 33 | 507 | OTA flow processor, device-info parser, timeouts |
+
+Representative selectors (each one is payload-shape evidence):
+
+```
+cmdSetState:Mode:Red:Green:Blue:FlashInex:FlashFreq:SceneIndex:Hue:Saturation:Lightness:
+cmdHeadsetKeySettingKey:Action:Function:
+cmdHeadsetLedSettingScene:Effect:
+cmdHeadsetMicSettingMode:Result:
+cmdHeadsetWorkSettingMode:
+cmdHeadsetAncArray:
+cmdGetSystemEQ: / cmdSetSystemEQ:Params:
+cmdRtcOperate:Index:Setting:Result:
+cmdFileReadContentCancel / cmdSmallFileQueryType:Result:
+cmdSendType:Seq:Crc:Offset:Data:IsEnd:Result:
+cmdRequestDeviceImageVid:Pid:ItemArray:Result:
+publicSettingDeviceSDKMessage:Mode: / publicSettingScreenLight:Value:
+sceneNoiseStatusSet:Scene:Result: / noiseDetectionStatusSet:Status:Result:
++[JLOtaDeviceInfoParser parseInfo:intoManager:]
+otaBleMacAddressFromCBAdvDataManufacturerData:
+```
+
+Field-name evidence from the ObjC property type encodings:
+
+```
+T@"JLModel_ANC",C,N,V_mAncModeCurrent      T@"JL_SystemEQ",&,N,V_mSystemEQ
+TS,N,V_mAncMax_L / mAncMax_R               TS,N,V_mAncCurrent_L / mAncCurrent_R
+T@"NSArray",&,N,V_eqFrequencyArray         T@"NSArray",&,N,V_keySettings
+TC,N,V_lightMode / lightSceneIndex         Ti,N,V_eqType / eqMode
+T@"NSData",&,N,V_mAuthKey                  T@"NSData",&,N,V_filterKey
+```
+
+Together with the Android Java this pins down: light (11 bytes, §17.1), key
+settings (triples, §17.2), EQ arrays + frequency lists, ANC max/current per side,
+auth key/filter key handling, the file-transfer frame header
+(`type, seq, crc, offset, data, isEnd`) and the OTA device-info parser.
+
+**Limits (honest):** symbol/section extraction recovers *names and field order*,
+not method bodies; iOS-specific behaviours (e.g. `JLOtaFlowProcessor` state
+transitions) are inferred from selector names plus the Android implementation
+they mirror. Sections are also noisy — `spec/ios_reference.json` keeps only
+filtered JL classes/selectors.
+
+---
+
+## 19. PublicSettings — `0x33`
+
+The generic settings channel (screen brightness, flashlight, SDK messages, …).
+Verified from `SettingData.toData()` + `SettingFunction.convertData()`:
+
+```
+version u8 | function u16 BE | funcVersion u8 | op u8 | payload…
+```
+
+| Op | Meaning |
+|---|---|
+| 0 | `read` |
+| 1 | `set` |
+| 2 | `notify` |
+
+| Function id | Name |
+|---|---|
+| 1 | `brightness` |
+| 2 | `flashlight` |
+| 3 | `bound-device-state` |
+| 4 | `using-resource` |
+| 5 | `4g-network` |
+| 6 | `replace-tone-file` |
+| 7 | `screen-info` |
+| 8 | `sdk-message` |
+
+```python
+from openrcsp_sdk import settings as S
+msg = S.PublicSetting.write(S.FUNC_BRIGHTNESS, b"\x64")   # 100 %
+msg.encode().hex()          # '000001000164'
+S.PublicSetting.read(S.FUNC_FLASHLIGHT).encode().hex()   # '000002000000'
+```
+
+`S.brightness_level()` / `S.flashlight_state()` decode the two payloads we
+verified; other functions carry opaque payloads for now.
+
+## 20. Music / ID3 — SysInfo functions `0x00` and `0x01`
+
+From `RcspEventHandler.parseMusicData` and the ID3 branch.
+
+| Namespace | Attr | Layout |
+|---|---|---|
+| `0x01` music | 0 status | `bit0` playing · `u32 BE current` **s** · `u32 BE total` **s** · `u8` dev |
+| `0x01` music | 1 name | `u32 BE index` · `u8` encoding (1 = GBK, else UTF-16LE) · text |
+| `0x01` music | 2 play mode | `u8` mode |
+| `0x00` ID3 | 0/1/2 | title / artist / album — UTF-8, NUL-terminated |
+| `0x00` ID3 | 6 | total time `u16 BE` (seconds) |
+| `0x00` ID3 | 7 | play status, `bit0` |
+| `0x00` ID3 | 8 | current time `u32 BE` **milliseconds** (SDK divides by 1000) |
+
+Play modes:
+
+| Value | Name |
+|---|---|
+| 0 | `loop-all` |
+| 1 | `loop-single` |
+| 2 | `sequential` |
+| 3 | `random` |
+| 4 | `loop-folder` |
+
+```python
+from openrcsp_sdk import music as M
+M.parse_music_status(attrs).describe()    # 'playing 30s/120s dev2'
+M.parse_id3(attrs).describe()             # 'Artist – Title – Album [playing 65s/120s]'
+```
+
+## 21. Command catalog (`spec/jieli_commands.json`)
+
+Generated from the decompiled `jl_bluetooth_rcsp` 4.2.0 sources
+(`spec/tools/extract_commands.py`): **46 command classes**,
+**70 opcodes**, and for each one the command class, the
+parameter/response class, the declared fields (order + Java type) and — where the
+vendor serializer is straightforward — the **wire order with encodings**:
+
+```
+0x03 GetTargetInfoCmd  param=GetTargetInfoParam
+     wire=[mask u32be, platform u8]      fields=[mask int, platform byte]
+0x07 GetSysInfoCmd     param=GetSysInfoParam
+     wire=[function u8, mask u32be]
+0x16 StartFileTransferCmd param=StartFileTransferParam
+     wire=[flag u8, size u32be, path]
+```
+
+`spec/COMMANDS.md` is the rendered table. **This catalog is a map, not a finished
+codec**: field order/types come from decompiled declarations, so a payload layout
+is only trustworthy once verified against the vendor serializer (as `commands.py`,
+`settings.py`, `music.py` and `ota.py` are). 28
+vendor opcodes have no command subclass in the RCSP package (they are handled by
+raw parameter/response classes, e.g. some Auracast/health paths) and are listed
+in the catalog as `opcodes_without_command_class`.
+
+Regenerate:
+
+```bash
+python3 spec/tools/extract_commands.py /path/to/decomp/rcsp/sources
+```
+
+---
+
+## 22. RTC alarms (`0x25` expand channel + `SysInfo` namespace `2`)
+
+Alarms are RCSP-only (the OTA SDK has no RTC code). Verified against the vendor
+RCSP 4.2.0 SDK; the full device-side parser ships inside the app's SDK copy
+(`com/jieli/bluetooth/tool/RcspEventHandler.g(...)`, alarm list ~lines 1560-1630).
+
+### 22.1 Where it lives
+
+| Piece | Location (decompiled AAR) |
+|---|---|
+| API | `impl/rcsp/RTCImpl.java`, `interfaces/rcsp/IRTCOp.java` |
+| Builders | `utils/CommandBuilder.java` — set 343, delete 349, stop 355, get 364, audition 368, stop-audition 379, default bells 388, bell args 813/817 |
+| Serializer | `bean/device/alarm/AlarmBean.java:147` (`toAttrbean`) |
+| Beans | `bean/device/alarm/{AlarmBean,AlarmListInfo,DefaultAlarmBell}.java` |
+| `0x25` | `bean/command/AlarmExpandCmd.java`, `bean/cmdHandler/AlarmExpandCmdHandler.java` |
+
+iOS mirror: `JL_AlarmClockManager`, `JLModel_AlarmSetting`, `JLModel_RTC`,
+selectors `cmdRtcGetAlarms:`, `cmdRtcSetArray:Result:`,
+`cmdRtcDeleteIndexArray:Result:`, `cmdRtcOperate:Index:Setting:Result:`,
+`cmdRtcAudition:Option:result:`, `cmdRtcStopResult:`.
+
+### 22.2 Namespace and attributes
+
+`0x07`/`0x08` with **function `2`**:
+
+| Attr | Meaning | Read mask |
+|---|---|---|
+| 0 | RTC time | `0x01` |
+| **1** | **alarm list** | **`0x92`** (`146` = list + version + expand flag) |
+| 2 | current alarm index | `0x04` |
+| 3 | stop alarm | `0x08` |
+| 4 | alarm version | `0x10` |
+| 5 | default bell list | `0x20` (`32`) |
+| 6 | audition | `0x40` |
+| 7 | expand flag | `0x80` |
+
+### 22.3 Alarm list (attr 1)
+
+```
+op u8          0 add/modify · 1 delete-by-index · 2 stop
+count u8
+op 0, per alarm:
+  index · open(0/1) · repeatMode · hour · minute · nameLen · name(utf8)
+  version 1 only: bellType · devIndex · bellCluster u32 BE · bellNameLen · bellName(utf8)
+op 1, per alarm: index
+op 2: the payload is just `02` (no count byte)
+```
+
+Example (`index 1, open, repeat 2, 07:30, "Wake"`):
+
+```
+00 01 01 01 02 07 1e 04 57616b65
+op cnt idx opn rpt hr mn nlen "Wake"
+```
+
+Version 1 entry additionally carries `bell_type`, `dev_index`,
+`bell_cluster` (u32 BE) and a length-prefixed `bellName`.
+
+`repeat_mode` stays a raw byte: the SDK does not enumerate the values (the app
+only has UI strings — `none/day/week/month/hour`), so treat
+`REPEAT_MODE_HINTS` as a hint, not a contract.
+
+### 22.4 Audition (attr 6)
+
+```
+01 bellType bellIndex cluster u32 BE        (7 bytes)
+```
+
+### 22.5 Bell arguments — opcode `0x25`
+
+Payload = `op u8` + data:
+
+| op | data | meaning |
+|---|---|---|
+| 0 | `index u8` | read one alarm's bell args |
+| 1 | one BellArg record | write bell args |
+
+A **BellArg record** is length-prefixed: `[len=4][index][count][interval][duration]`
+(5 bytes). Each value byte holds the value in bits 0-3 and a "can set" flag in
+bit 7:
+
+```
+04 03 85 02 89      len, index 3, count 5 (settable), interval 2, duration 9 (settable)
+```
+
+The op-0 response is a concatenation of such records
+(`AlarmExpandCmd$ReadRtcBellArgsResponse.fromBytes` walks `declared+1` chunks).
+
+### 22.6 Usage
+
+```python
+from openrcsp_sdk import alarm as A
+from openrcsp_sdk.protocol import CMD_SET_SYS_INFO, FUNC_RTC, set_sysinfo_payload
+
+entries = [A.AlarmEntry(index=1, hour=7, minute=30, name="Wake")]
+payload = set_sysinfo_payload(FUNC_RTC, [A.alarm_list_attr(entries)])
+
+A.delete_alarm_attr([1])          # attr payload for deleting index 1
+A.stop_alarm_attr()               # 02
+A.audition_attr(2, 5, 0)          # play bell type 2 / index 5
+A.set_bell_args_payload(A.BellArg(index=3, count=5, interval=2, duration=9))
+```
+
+---
+
+## 23. File transfer family (browse, small/large files, delete, `0x30`)
+
+`openrcsp_sdk/filetransfer.py`. Layouts verified twice: the Android serializers
+and the iOS selectors that name the fields
+(``cmdBrowseModel:Number:``, ``cmdSmallFileReadType:FileID:Offset:FileSize:Flag:``,
+``cmdSmallFileNewType:Offset:FileSize:Crc16:FileData:``,
+``cmdSmallFileUpdateType:FileID:Offset:FileSize:Crc16:FileData:``,
+``cmdSmallFileDeleteType:FileID:``, ``cmdBigFileStartDataSize:WithHash:``,
+``cmdDeleteFile:IsLast:``).
+
+### 23.1 Browse — `0x0C` (`PathData`)
+
+```
+type u8 | readNum u8 | offset u16 BE | devHandle u32 BE |
+chainLen u16 BE (4·N) | N × u32 BE cluster
+```
+
+`type` 0 = folder, 1 = file; `readNum` 0 disables paging.
+
+### 23.2 Small files — `0x28`
+
+Container: `op u8 | fileType u8 | …`
+
+| op | Name | Payload after `op, fileType` |
+|---|---|---|
+| 0 | query | — |
+| 1 | read | `fileID u16 | offset u16 | fileSize u16 | flag u8` |
+| 2 | add | `offset u16 | fileSize u16 | crc16 u16 | data…` |
+| 3 | update | `fileID u16 | offset u16 | fileSize u16 | crc16 u16 | data…` |
+| 4 | delete | `fileID u16` |
+
+Example (read type 1, id 0x1234, 512 bytes, flag 1): `01 01 1234 0000 0200 01`.
+
+### 23.3 Large files — `0x1B` / `0x18` / `0x1F`
+
+| Opcode | Payload |
+|---|---|
+| `0x1B` StartLargeFileTransfer | `size u32 BE | crc16 u16 BE | path` (UTF-8, no length) |
+| `0x18` NotifyFileTransfer | `op u8` |
+| `0x1F` DelDevFile | `last u8 | devHandle u32 BE | type u8 | cluster u32 BE` |
+
+`0x16`/`0x17` (start/stop transfer) live in `commands.py` and are re-exported
+here as `FileTransferStart` / `FileTransferStop`.
+
+### 23.4 `0x30` DataTransfer
+
+Container: `op u8 | payload…` with `0` = transfer params, `1` = transfer data,
+`2` = cancel. Only the cancel case is fully pinned (empty payload), so
+`DataTransfer` keeps the payload opaque rather than inventing a layout:
+
+```python
+from openrcsp_sdk import filetransfer as F
+F.PathData(type=F.PATH_TYPE_FOLDER, dev_handle=1, path=[7]).encode()
+F.small_file_read(1, 0x1234, 0, 512, 1).encode()
+F.LargeFileStart(path="/music/a.mp3", size=1024, crc16=0).encode()
+F.DataTransfer.cancel().encode()          # b'\x02'
+```
+
+The iOS surface also names the remaining big-file calls
+(``cmdBigFileData:WithFileName:``, ``cmdBigFileSendPackageId:Data:``,
+``cmdFileReadContentWithName:``, ``flashCreate/...``) — those still need their
+inner layouts verified before being added.
+
+---
+
+## 24. Read-file content (`0x24`) and device extend (`0x27`)
+
+`openrcsp_sdk/fileops.py`. Verified from the vendor serializers
+(``ReadFileFromDeviceCmd$*Param.getParamData``,
+``DeviceExtendParamCmd$*Param.toData``) plus the iOS selectors
+(``cmdFileReadContentWithName:``, ``cmdFileReadContentWithFileClus:``,
+``cmdExpandFileGetInfoTpParams:DevHandle:``,
+``cmdExpandFileSetNameTpParams:DevHandle:ParentCluster:dirName:``).
+
+### 24.1 Name encoding
+
+The vendor encodes file names as **GBK**, or — when the caller asks for Unicode —
+as the ASCII marker ``\U`` followed by UTF-16LE bytes:
+
+```
+song   -> 73 6f 6e 67
+Ünï    -> 5c 55 dc 00 6e 00 ef 00        ("\U" + UTF-16LE)
+```
+
+`fileops.encode_name()` / `decode_name()` implement both directions and
+auto-detect on decode.
+
+### 24.2 `0x24` — read a file's content
+
+| op | Name | Payload after `op u8` |
+|---|---|---|
+| `0x00` | start with name | `offset u32 BE | nameData` |
+| `0x01` | start with cluster | `devHandle u32 BE | offset u32 BE | cluster u32 BE` (13 B) |
+| `0x02` | start with dev + name | `devHandle u32 BE | offset u32 BE | nameLen u8 | nameData` |
+| `0x80` | stop | — |
+| `0x81` | cancel | `reason u8` |
+
+### 24.3 `0x27` — device extend
+
+Container: `op u8 | devHandle u32 BE` (+ op-specific fields). Known ops are
+`0` file-transfer (adds `hasCrc16 u8`), `1` delete-file and `2` read-file; the
+remaining op-specific fields are kept as opaque bytes because their layout is
+not verified:
+
+```python
+from openrcsp_sdk import fileops as O
+O.ReadFileRequest(op=O.READ_FILE_WITH_NAME, offset=0, name="a.mp3").encode()
+# b'\x00\x00\x00\x00\x00a.mp3'
+O.ReadFileRequest(op=O.READ_FILE_WITH_CLUSTER, dev_handle=1, offset=0, cluster=7).encode()
+O.DeviceExtend(op=O.EXTEND_FILE_TRANSFER, dev_handle=7, has_crc16=True).encode()
+# b'\x00\x00\x00\x00\x07\x01'
+```
+
+Still unverified in this area: the flash file system (`0x1A`, ``flash*``
+selectors), the ``cmdBigFileSendPackageId:Data:`` data-transfer params, and the
+remaining `0x27` op payloads.
+
+---
+
+## 25. Firmware flashing: **blocked by default** (policy)
+
+`openrcsp_sdk/ota.py` models the vendor OTA protocol, but **writing is refused**
+unless the caller opts in three times over:
+
+```python
+FLASHING_SUPPORTED = False
+FLASH_CONSENT_TOKEN = "I accept that this may brick the device"
+
+ota.assert_flash_allowed(                # raises FirmwareWriteRefused otherwise
+    allow_write=True,
+    consent=ota.FLASH_CONSENT_TOKEN,
+    image_source="hoco-eq34-1.2.3.bin",  # where the image came from
+)
+sm = ota.OtaStateMachine(firmware, allow_write=True)
+```
+
+Without `allow_write=True` the state machine performs the two **read-only**
+inquiries (`0xE1` file-flag offset/len, `0xE2` "can this device update?") and
+then stops at `EnterUpdateMode` with:
+
+```
+firmware writing is disabled (allow_write=False): refused at EnterUpdateMode,
+nothing was written - see PROTOCOL.md §25
+```
+
+### 25.1 Why it is blocked
+
+| Missing piece | Consequence |
+|---|---|
+| **No vendor firmware image** for the HOCO EQ34 Plus ANC | nothing legitimate to flash; a wrong image is the main brick cause |
+| **Reboot-into-update-mode reconnect** (`isWaitingForUpdate`, `ADV_REQUEST_OP_RECONNECT_DEVICE = 3`, `ReconnectParam`, `SUB_ERR_RECONNECT_TIMEOUT`) is *not* implemented | after `0xE3` the device reboots and drops the link; the pull loop would stall forever |
+| **Block CRC16 is native** (`CryptoUtil.CRC16` → `libjl_bluetooth.so`) | images cannot be pre-validated locally |
+| **No recovery flow** (mask-ROM / bootloader repair) | an interrupted write has no documented way back |
+
+A stall **before** any block is written is normally recoverable; a stall
+**between** blocks, with a partially written image, is the brick scenario.
+
+### 25.2 If a future device *is* expendable
+
+Order of work before enabling writes for real hardware:
+
+1. obtain the **official** update file for that exact model and record its
+   version/size/source;
+2. implement the reconnect/`isWaitingForUpdate` state machine (§16 currently
+   assumes one continuous session);
+3. reproduce the vendor CRC16 and verify it against a known image;
+4. add a resume-or-abort path (`0xE4 ExitUpdateMode`) that logs the exact
+   written offsets;
+5. only then pass `allow_write=True` — and keep the consent token in the loop.
+
+Nothing in the SDK, the daemon, the GUI or the CLI sends `0xE3` on its own, and
+there is no "flash firmware" command anywhere.
+
+---
+
+## 26. Attribute parity (`attrs.py`)
+
+Every public attribute id (55 from `reference.SYS_INFO_ATTRS`) now has a name, and
+**16** of them decode to typed values. Anything else is returned as
+:class:`RawAttr` **with its vendor name and raw bytes** — no guessed layout.
+
+| Attr | Vendor name | Decoded as |
+|---|---|---|
+| 0 | `?` | <lambda> |
+| 1 | `?` | <lambda> |
+| 4 | `?` | eq_value |
+| 7 | `?` | light |
+| 11 | `?` | high_bass |
+| 12 | `?` | eq_preset |
+| 13 | `?` | current_noise_mode |
+| 14 | `?` | all_noise_modes |
+| 16 | `?` | fixed_len_data |
+| 18 | `?` | sound_card_eq_gain |
+| 19 | `?` | sound_card_info |
+| 21 | `?` | adaptive_data |
+| 22 | `?` | smart_no_pick |
+| 23 | `?` | scene_denoise |
+| 24 | `?` | decode |
+| 25 | `?` | decode |
+
+Single-byte attributes (`U8Value`): 5 `file-type`, 6 `cur-mode-type`, 9 `emitter-mode`, 10 `emitter-connect-status`, 15 `phone-status`, 26 `ai`, 27 `double-connect`
+
+Typed value classes: `HighBass`, `VoiceToggle` (version + on), `SceneDenoise`,
+`SmartNoPick`, `AdaptiveData`, `SoundCardInfo`, `SoundCardEqGain`, `FixedLenData`,
+plus the existing `EqValue`, `VoiceMode`, `LightState`.
+
+```python
+from openrcsp_sdk import attrs as A, protocol as P
+A.parse_attr(P.Attr(21, b"\x01\x02\x03")).describe()   # adaptive-anc on=True state=2 code=3
+A.parse_attr(P.Attr(20, b"\x01\x02")).describe()        # SYS_INFO_ATTR_HEARING_ASSIST: 0102
+```
+
+Builders (verified serializers): `light_attr`, `high_bass_attr`,
+`voice_toggle_attr`, `scene_denoise_attr`, `smart_no_pick_attr`,
+`adaptive_anc_attr`.
+
+**Namespace caveat:** attribute ids are per function namespace (public `0xFF`,
+music `0x01`, RTC `0x02`, …). `parse_attr()` decodes the public namespace;
+music/ID3 and RTC have their own modules (`music.py`, `alarm.py`).
+
+## 27. Remaining opcode families (`families.py`)
+
+Containers whose inner payloads are still unverified, implemented as
+``op u8 + payload`` so the opcode space is covered: Auracast assistant (`0x35`),
+translation mode (`0x34`) and health push (`0xA1`, opaque blob).
+
+### 27.1 Auracast assistant — `0x35`
+
+| Op | Name |
+|---|---|
+| 1 | `scan-broadcast` |
+| 2 | `notify-broadcast-info` |
+| 3 | `device-state` |
+| 4 | `broadcast-control` |
+| 5 | `notify-broadcast-state` |
+| 32 | `device-login` |
+| 33 | `modify-login-password` |
+| 34 | `broadcast-settings` |
+| 35 | `reboot-device` |
+
+Actions: `0` read, `1` set, `2` notify; broadcast sources `1` add, `2` remove.
+
+### 27.2 Translation mode — `0x34`
+
+| Op | Name |
+|---|---|
+| 0 | `read-mode` |
+| 1 | `set-mode` |
+| 2 | `notify-mode` |
+| 3 | `push-audio` |
+| 4 | `check-cache` |
+| 5 | `notify-cache` |
+
+The payload after the op byte is kept opaque (`TranslationModePayload`/
+`NotifyModeParam`/`CacheBufInfo` layouts are not verified).
+
+### 27.3 Health push — `0xA1`
+
+Payload is a ``BaseInfo.toData()`` blob; exposed as :class:`HealthPush` with the
+bytes untouched.
+
+**None of these three are exercised by the HOCO EQ34 Plus ANC** (headset,
+`functionMask 0x00000000`); they exist so the library covers the vendor surface
+for devices that do implement them, and they are the honest place to start when
+such a device shows up.

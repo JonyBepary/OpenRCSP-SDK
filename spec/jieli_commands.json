@@ -1,0 +1,991 @@
+{
+ "commands": [
+  {
+   "command": "LargeFileTransferOpCmd",
+   "opcode": 0,
+   "opcode_name": null,
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": null,
+   "response": null
+  },
+  {
+   "command": "DataCmd",
+   "opcode": 1,
+   "opcode_name": "CMD_DATA",
+   "package": "com.jieli.bluetooth.bean.command.data",
+   "param": "DataParam",
+   "param_fields": [
+    {
+     "java_type": "final byte[]",
+     "name": "data"
+    }
+   ],
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "DataHasResponseCmd",
+   "opcode": 1,
+   "opcode_name": "CMD_DATA",
+   "package": "com.jieli.bluetooth.bean.command.data",
+   "param": "DataParam",
+   "param_fields": [
+    {
+     "java_type": "final byte[]",
+     "name": "data"
+    }
+   ],
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "DataTransferCmd",
+   "opcode": 1,
+   "opcode_name": "CMD_DATA",
+   "package": "com.jieli.bluetooth.bean.command.data",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "GetTargetFeatureMapCmd",
+   "opcode": 2,
+   "opcode_name": "CMD_GET_TARGET_FEATURE_MAP",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": null,
+   "response": null
+  },
+  {
+   "command": "GetTargetInfoCmd",
+   "opcode": 3,
+   "opcode_name": "CMD_GET_TARGET_INFO",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "GetTargetInfoParam",
+   "param_fields": [
+    {
+     "java_type": "int",
+     "name": "mask"
+    },
+    {
+     "java_type": "byte",
+     "name": "platform"
+    }
+   ],
+   "param_wire": [
+    {
+     "encoding": "u32be",
+     "field": "mask"
+    },
+    {
+     "encoding": "raw",
+     "field": "platform"
+    }
+   ],
+   "response": "TargetInfoResponse",
+   "response_fields": [
+    {
+     "java_type": "final ProtocolVersion",
+     "name": "protocolVersion"
+    },
+    {
+     "java_type": "final SystemInfo",
+     "name": "systemInfo"
+    },
+    {
+     "java_type": "final ClassicBtInfo",
+     "name": "classicBtInfo"
+    },
+    {
+     "java_type": "final AIPlatform",
+     "name": "aiPlatform"
+    },
+    {
+     "java_type": "final FunctionConfiguration",
+     "name": "functionConfiguration"
+    },
+    {
+     "java_type": "final Version",
+     "name": "version"
+    },
+    {
+     "java_type": "int",
+     "name": "sdkType"
+    },
+    {
+     "java_type": "final Version",
+     "name": "uBootVersion"
+    },
+    {
+     "java_type": "final OTASettings",
+     "name": "otaSettings"
+    },
+    {
+     "java_type": "final OTAState",
+     "name": "otaState"
+    },
+    {
+     "java_type": "final ProductInfo",
+     "name": "productInfo"
+    },
+    {
+     "java_type": "String",
+     "name": "authKey"
+    },
+    {
+     "java_type": "String",
+     "name": "projectCode"
+    },
+    {
+     "java_type": "final ProtocolMTU",
+     "name": "protocolMtu"
+    },
+    {
+     "java_type": "int",
+     "name": "allowConnectFlag"
+    },
+    {
+     "java_type": "String",
+     "name": "name"
+    },
+    {
+     "java_type": "final BleInfo",
+     "name": "bleInfo"
+    },
+    {
+     "java_type": "final TransmitterInfo",
+     "name": "transmitterInfo"
+    },
+    {
+     "java_type": "final SysExpandFunc",
+     "name": "sysExpandFunc"
+    },
+    {
+     "java_type": "final FileOpConfiguration",
+     "name": "fileOpConfiguration"
+    },
+    {
+     "java_type": "String",
+     "name": "customVersionMsg"
+    }
+   ]
+  },
+  {
+   "command": "StartSpeechCmd",
+   "opcode": 4,
+   "opcode_name": "CMD_RECEIVE_SPEECH_START",
+   "package": "com.jieli.bluetooth.bean.command.speech",
+   "param": "StartSpeechParam",
+   "param_fields": [
+    {
+     "java_type": "byte",
+     "name": "type"
+    },
+    {
+     "java_type": "byte",
+     "name": "freq"
+    },
+    {
+     "java_type": "byte",
+     "name": "way"
+    }
+   ],
+   "response": "StartSpeechResponse",
+   "response_fields": []
+  },
+  {
+   "command": "TranslationModeCmd",
+   "opcode": 4,
+   "opcode_name": "CMD_RECEIVE_SPEECH_START",
+   "package": "com.jieli.bluetooth.bean.command.translation",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "StopSpeechCmd",
+   "opcode": 5,
+   "opcode_name": "CMD_RECEIVE_SPEECH_STOP",
+   "package": "com.jieli.bluetooth.bean.command.speech",
+   "param": "StopSpeechParam",
+   "param_fields": [
+    {
+     "java_type": "byte",
+     "name": "reason"
+    }
+   ],
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "DisconnectClassicBluetoothCmd",
+   "opcode": 6,
+   "opcode_name": "CMD_DISCONNECT_CLASSIC_BLUETOOTH",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": null,
+   "response": null
+  },
+  {
+   "command": "GetSysInfoCmd",
+   "opcode": 7,
+   "opcode_name": "CMD_GET_SYS_INFO",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "GetSysInfoParam",
+   "param_fields": [
+    {
+     "java_type": "int",
+     "name": "function"
+    },
+    {
+     "java_type": "int",
+     "name": "mask"
+    }
+   ],
+   "param_wire": [
+    {
+     "encoding": "raw",
+     "field": "function"
+    },
+    {
+     "encoding": "u32be",
+     "field": "mask"
+    }
+   ],
+   "response": "SysInfoResponse",
+   "response_fields": [
+    {
+     "java_type": "byte",
+     "name": "function"
+    },
+    {
+     "java_type": "List<AttrBean>",
+     "name": "attrs"
+    }
+   ]
+  },
+  {
+   "command": "SetSysInfoCmd",
+   "opcode": 8,
+   "opcode_name": "CMD_SET_SYS_INFO",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "SetSysInfoParam",
+   "param_fields": [
+    {
+     "java_type": "byte",
+     "name": "function"
+    },
+    {
+     "java_type": "List<AttrBean>",
+     "name": "attrBeanList"
+    }
+   ],
+   "param_wire": [
+    {
+     "encoding": "raw",
+     "field": "function"
+    }
+   ],
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "UpdateSysInfoCmd",
+   "opcode": 9,
+   "opcode_name": "CMD_SYS_INFO_AUTO_UPDATE",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": null,
+   "response": null
+  },
+  {
+   "command": "PhoneCallRequestCmd",
+   "opcode": 10,
+   "opcode_name": "CMD_PHONE_CALL_REQUEST",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "PhoneCallRequestParam",
+   "param_fields": [
+    {
+     "java_type": "int",
+     "name": "type"
+    },
+    {
+     "java_type": "String",
+     "name": "number"
+    }
+   ],
+   "param_wire": [
+    {
+     "encoding": "raw",
+     "field": "type"
+    },
+    {
+     "encoding": "raw",
+     "field": "number"
+    }
+   ],
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "NotifyCommunicationWayCmd",
+   "opcode": 11,
+   "opcode_name": "CMD_SWITCH_DEVICE_REQUEST",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "NotifyCommunicationWayParam",
+   "param_fields": [
+    {
+     "java_type": "final int",
+     "name": "way"
+    },
+    {
+     "java_type": "int",
+     "name": "flag"
+    }
+   ],
+   "param_wire": [
+    {
+     "encoding": "raw",
+     "field": "way"
+    },
+    {
+     "encoding": "raw",
+     "field": "i"
+    }
+   ],
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "StartFileBrowseCmd",
+   "opcode": 12,
+   "opcode_name": "CMD_START_FILE_BROWSE",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "StartFileBrowseParam",
+   "param_fields": [
+    {
+     "java_type": "final PathData",
+     "name": "pathData"
+    }
+   ],
+   "response": "StartFileBrowseResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "totalFile"
+    }
+   ]
+  },
+  {
+   "command": "StopFileBrowseCmd",
+   "opcode": 13,
+   "opcode_name": "CMD_STOP_FILE_BROWSE",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "StopFileBrowseParam",
+   "param_fields": [
+    {
+     "java_type": "byte",
+     "name": "reason"
+    }
+   ],
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "FunctionCmd",
+   "opcode": 14,
+   "opcode_name": "CMD_FUNCTION",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "FunctionParam",
+   "param_fields": [
+    {
+     "java_type": "int",
+     "name": "function"
+    },
+    {
+     "java_type": "int",
+     "name": "cmd"
+    },
+    {
+     "java_type": "byte[]",
+     "name": "extend"
+    }
+   ],
+   "param_wire": [
+    {
+     "encoding": "raw",
+     "field": "function"
+    },
+    {
+     "encoding": "raw",
+     "field": "cmd"
+    }
+   ],
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "StartLrcGetCmd",
+   "opcode": 15,
+   "opcode_name": "CMD_LRC_GET_START",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": null,
+   "response": null
+  },
+  {
+   "command": "StopLrcGetCmd",
+   "opcode": 16,
+   "opcode_name": "CMD_LRC_GET_STOP",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": null,
+   "response": null
+  },
+  {
+   "command": "StartClassBluetoothScanCmd",
+   "opcode": 18,
+   "opcode_name": "CMD_START_PERIPHERALS_SCAN",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "StartPeripheralsScanParam",
+   "param_fields": [
+    {
+     "java_type": "short",
+     "name": "timeout"
+    }
+   ],
+   "response": "StartPeripheralsScanResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "result"
+    }
+   ]
+  },
+  {
+   "command": "UpdatePeripheralsResultCmd",
+   "opcode": 19,
+   "opcode_name": "CMD_UPDATE_PERIPHERALS_RESULT",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": null,
+   "response": null
+  },
+  {
+   "command": "StopPeripheralsScanCmd",
+   "opcode": 20,
+   "opcode_name": "CMD_STOP_PERIPHERALS_SCAN",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "StopPeripheralsScanParam",
+   "param_fields": [
+    {
+     "java_type": "int",
+     "name": "reason"
+    }
+   ],
+   "response": "StopPeripheralsScanResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "result"
+    }
+   ]
+  },
+  {
+   "command": "StartFileTransferCmd",
+   "opcode": 22,
+   "opcode_name": "CMD_START_FILE_TRANSFER",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "StartFileTransferParam",
+   "param_fields": [
+    {
+     "java_type": "byte",
+     "name": "flag"
+    },
+    {
+     "java_type": "int",
+     "name": "size"
+    },
+    {
+     "java_type": "String",
+     "name": "path"
+    }
+   ],
+   "param_wire": [
+    {
+     "encoding": "raw",
+     "field": "flag"
+    },
+    {
+     "encoding": "u32be",
+     "field": "size"
+    },
+    {
+     "encoding": "raw",
+     "field": "str"
+    }
+   ],
+   "response": "StartFileTranferResponse",
+   "response_fields": []
+  },
+  {
+   "command": "StopFileTransferCmd",
+   "opcode": 23,
+   "opcode_name": "CMD_STOP_FILE_TRANSFER",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "StopFileTransferParam",
+   "param_fields": [
+    {
+     "java_type": "int",
+     "name": "reason"
+    }
+   ],
+   "response": "StopFileTransferResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "reason"
+    }
+   ]
+  },
+  {
+   "command": "NotifyFileTransferOpCmd",
+   "opcode": 24,
+   "opcode_name": "CMD_NOTIFY_FILE_TRANSFER_OP",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "NotifyFileTransferParam",
+   "param_fields": [
+    {
+     "java_type": "int",
+     "name": "op"
+    }
+   ],
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "SearchDevCmd",
+   "opcode": 25,
+   "opcode_name": "CMD_SEARCH_DEVICE",
+   "package": "com.jieli.bluetooth.bean.command.search_dev",
+   "param": "SearchDevParam",
+   "param_fields": [
+    {
+     "java_type": "int",
+     "name": "type"
+    },
+    {
+     "java_type": "int",
+     "name": "op"
+    },
+    {
+     "java_type": "int",
+     "name": "timeoutSec"
+    },
+    {
+     "java_type": "int",
+     "name": "way"
+    },
+    {
+     "java_type": "int",
+     "name": "player"
+    },
+    {
+     "java_type": "final int",
+     "name": "result"
+    }
+   ],
+   "response": "SearchDevResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "result"
+    }
+   ]
+  },
+  {
+   "command": "ExternalFlashIOCtrlCmd",
+   "opcode": 26,
+   "opcode_name": "CMD_EXTERNAL_FLASH_IO_CTRL",
+   "package": "com.jieli.bluetooth.bean.command.external_flash",
+   "param": "ExternalFlashIOCtrlParam",
+   "response": "ExternalFlashIOCtrlResponse"
+  },
+  {
+   "command": "StartLargeFileTransferCmd",
+   "opcode": 27,
+   "opcode_name": "CMD_START_LARGE_FILE_TRANSFER",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "StartLargeFileTransferParam",
+   "param_fields": [
+    {
+     "java_type": "byte[]",
+     "name": "filePath"
+    },
+    {
+     "java_type": "int",
+     "name": "fileSize"
+    },
+    {
+     "java_type": "short",
+     "name": "crc16"
+    }
+   ],
+   "response": "StartLargeFileTransferResponse",
+   "response_fields": [
+    {
+     "java_type": "short",
+     "name": "transferMtu"
+    }
+   ]
+  },
+  {
+   "command": "StopLargeFileTransferCmd",
+   "opcode": 28,
+   "opcode_name": "CMD_STOP_LARGE_FILE_TRANSFER",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "Param",
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "CancelLargeFileTransferCmd",
+   "opcode": 30,
+   "opcode_name": "CMD_CANCEL_LARGE_FILE_TRANSFER",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": null,
+   "response": null
+  },
+  {
+   "command": "DelDevFileCmd",
+   "opcode": 31,
+   "opcode_name": "CMD_FILE_BROWSE_DELETE",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "DelDevFileParam",
+   "param_fields": [
+    {
+     "java_type": "final int",
+     "name": "devHandle"
+    },
+    {
+     "java_type": "final byte",
+     "name": "type"
+    },
+    {
+     "java_type": "final int",
+     "name": "cluster"
+    },
+    {
+     "java_type": "final boolean",
+     "name": "last"
+    }
+   ],
+   "param_wire": [
+    {
+     "encoding": "raw",
+     "field": "i"
+    },
+    {
+     "encoding": "u32be",
+     "field": "devHandle"
+    },
+    {
+     "encoding": "raw",
+     "field": "type"
+    },
+    {
+     "encoding": "u32be",
+     "field": "cluster"
+    }
+   ],
+   "response": "DelDevFileResponse",
+   "response_fields": []
+  },
+  {
+   "command": "LargeFileTransferGetNameCmd",
+   "opcode": 32,
+   "opcode_name": "CMD_LARGE_FILE_TRANSFER_GET_NAME",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "Param",
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "NotifyPrepareEnvCmd",
+   "opcode": 33,
+   "opcode_name": "CMD_NOTIFY_PREPARE_ENV",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "Param",
+   "response": "CommonResponse",
+   "response_fields": [
+    {
+     "java_type": "int",
+     "name": "xmOpCode"
+    }
+   ]
+  },
+  {
+   "command": "DeviceFormatCmd",
+   "opcode": 34,
+   "opcode_name": "CMD_FORMAT_DEVICE",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "DeleteFileByNameCmd",
+   "opcode": 35,
+   "opcode_name": "CMD_DELETE_FILE_BY_NAME",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "ReadFileFromDeviceCmd",
+   "opcode": 36,
+   "opcode_name": "CMD_READ_FILE_FROM_DEVICE",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "AlarmExpandCmd",
+   "opcode": 37,
+   "opcode_name": "CMD_RTC_EXPAND",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "BatchCmd",
+   "opcode": 38,
+   "opcode_name": "CMD_BATCH",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "DeviceExtendParamCmd",
+   "opcode": 39,
+   "opcode_name": "CMD_DEV_PARAM_EXTEND",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "SmallFileTransferCmd",
+   "opcode": 40,
+   "opcode_name": "CMD_SMALL_FILE_TRANSFER",
+   "package": "com.jieli.bluetooth.bean.command.file_op",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "ReadErrorMsgCmd",
+   "opcode": 41,
+   "opcode_name": "CMD_READ_ERROR_MSG",
+   "package": "com.jieli.bluetooth.bean.command",
+   "param": "ReadErrorMsgParam",
+   "response": "ReadErrorMsgResponse"
+  },
+  {
+   "command": "QueryPhoneBtInfoCmd",
+   "opcode": 49,
+   "opcode_name": "CMD_QUERY_CONNECTED_PHONE_BT_INFO",
+   "package": "com.jieli.bluetooth.bean.command.double_connect",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "PublicSettingsCmd",
+   "opcode": 51,
+   "opcode_name": "CMD_PUBLIC_SETTINGS",
+   "package": "com.jieli.bluetooth.bean.command.setting",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "AuracastAssistantCmd",
+   "opcode": 53,
+   "opcode_name": "CMD_AURACAST_ASSISTANT",
+   "package": "com.jieli.bluetooth.bean.command.auracast",
+   "param": "Param",
+   "response": "Response"
+  },
+  {
+   "command": "CustomCmd",
+   "opcode": 255,
+   "opcode_name": "CMD_EXTRA_CUSTOM",
+   "package": "com.jieli.bluetooth.bean.command.custom",
+   "param": "CustomParam",
+   "param_fields": [
+    {
+     "java_type": "byte[]",
+     "name": "data"
+    }
+   ],
+   "response": "CustomResponse",
+   "response_fields": [
+    {
+     "java_type": "byte[]",
+     "name": "data"
+    }
+   ]
+  }
+ ],
+ "generated_from": {
+  "artifact": "jl_bluetooth_rcsp_V4.2.0_40250-release.aar",
+  "method": "jadx decompile + declaration scan (spec/tools/extract_commands.py)",
+  "repo": "https://github.com/Jieli-Tech/Android-JL_Bluetooth"
+ },
+ "opcode_names": {
+  "1": "CMD_DATA",
+  "10": "CMD_PHONE_CALL_REQUEST",
+  "11": "CMD_SWITCH_DEVICE_REQUEST",
+  "12": "CMD_START_FILE_BROWSE",
+  "13": "CMD_STOP_FILE_BROWSE",
+  "14": "CMD_FUNCTION",
+  "15": "CMD_LRC_GET_START",
+  "16": "CMD_LRC_GET_STOP",
+  "161": "CMD_PUSH_MESSAGE_TO_DEVICE",
+  "17": "CMD_LRC_PUSH_START_TTS",
+  "18": "CMD_START_PERIPHERALS_SCAN",
+  "19": "CMD_UPDATE_PERIPHERALS_RESULT",
+  "192": "CMD_ADV_SETTINGS",
+  "193": "CMD_ADV_GET_INFO",
+  "194": "CMD_ADV_DEVICE_NOTIFY",
+  "195": "CMD_ADV_NOTIFY_SETTINGS",
+  "196": "CMD_ADV_DEV_REQUEST_OPERATION",
+  "2": "CMD_GET_TARGET_FEATURE_MAP",
+  "20": "CMD_STOP_PERIPHERALS_SCAN",
+  "208": "CMD_NOTIFY_DEVICE_APP_INFO",
+  "209": "CMD_SETTINGS_COMMUNICATION_MTU",
+  "210": "CMD_RECEIVE_SPEECH_CANCEL",
+  "212": "CMD_GET_DEV_MD5",
+  "213": "CMD_GET_LOW_LATENCY_SETTINGS",
+  "214": "CMD_GET_EXTERNAL_FLASH_MSG",
+  "216": "CMD_SET_DEVICE_STORAGE",
+  "217": "CMD_GET_DEVICE_CONFIG_INFO",
+  "22": "CMD_START_FILE_TRANSFER",
+  "225": "CMD_OTA_GET_DEVICE_UPDATE_FILE_INFO_OFFSET",
+  "226": "CMD_OTA_INQUIRE_DEVICE_IF_CAN_UPDATE",
+  "227": "CMD_OTA_ENTER_UPDATE_MODE",
+  "228": "CMD_OTA_EXIT_UPDATE_MODE",
+  "229": "CMD_OTA_SEND_FIRMWARE_UPDATE_BLOCK",
+  "23": "CMD_STOP_FILE_TRANSFER",
+  "230": "CMD_OTA_GET_DEVICE_REFRESH_FIRMWARE_STATUS",
+  "231": "CMD_REBOOT_DEVICE",
+  "232": "CMD_OTA_NOTIFY_UPDATE_CONTENT_SIZE",
+  "24": "CMD_NOTIFY_FILE_TRANSFER_OP",
+  "240": "CMD_CUSTOM",
+  "241": "CMD_PHONE_NUMBER_PLAY_MODE",
+  "25": "CMD_SEARCH_DEVICE",
+  "255": "CMD_EXTRA_CUSTOM",
+  "26": "CMD_EXTERNAL_FLASH_IO_CTRL",
+  "27": "CMD_START_LARGE_FILE_TRANSFER",
+  "28": "CMD_STOP_LARGE_FILE_TRANSFER",
+  "29": "CMD_LARGE_FILE_TRANSFER_OP",
+  "3": "CMD_GET_TARGET_INFO",
+  "30": "CMD_CANCEL_LARGE_FILE_TRANSFER",
+  "31": "CMD_FILE_BROWSE_DELETE",
+  "32": "CMD_LARGE_FILE_TRANSFER_GET_NAME",
+  "33": "CMD_NOTIFY_PREPARE_ENV",
+  "34": "CMD_FORMAT_DEVICE",
+  "35": "CMD_DELETE_FILE_BY_NAME",
+  "36": "CMD_READ_FILE_FROM_DEVICE",
+  "37": "CMD_RTC_EXPAND",
+  "38": "CMD_BATCH",
+  "39": "CMD_DEV_PARAM_EXTEND",
+  "4": "CMD_RECEIVE_SPEECH_START",
+  "40": "CMD_SMALL_FILE_TRANSFER",
+  "41": "CMD_READ_ERROR_MSG",
+  "48": "CMD_DATA_TRANSFER",
+  "49": "CMD_QUERY_CONNECTED_PHONE_BT_INFO",
+  "5": "CMD_RECEIVE_SPEECH_STOP",
+  "51": "CMD_PUBLIC_SETTINGS",
+  "52": "CMD_TRANSLATION_MODE",
+  "53": "CMD_AURACAST_ASSISTANT",
+  "6": "CMD_DISCONNECT_CLASSIC_BLUETOOTH",
+  "7": "CMD_GET_SYS_INFO",
+  "8": "CMD_SET_SYS_INFO",
+  "9": "CMD_SYS_INFO_AUTO_UPDATE"
+ },
+ "opcodes_without_command_class": [
+  "CMD_ADV_DEVICE_NOTIFY",
+  "CMD_ADV_DEV_REQUEST_OPERATION",
+  "CMD_ADV_GET_INFO",
+  "CMD_ADV_NOTIFY_SETTINGS",
+  "CMD_ADV_SETTINGS",
+  "CMD_CUSTOM",
+  "CMD_DATA_TRANSFER",
+  "CMD_GET_DEVICE_CONFIG_INFO",
+  "CMD_GET_DEV_MD5",
+  "CMD_GET_EXTERNAL_FLASH_MSG",
+  "CMD_GET_LOW_LATENCY_SETTINGS",
+  "CMD_LARGE_FILE_TRANSFER_OP",
+  "CMD_LRC_PUSH_START_TTS",
+  "CMD_NOTIFY_DEVICE_APP_INFO",
+  "CMD_OTA_ENTER_UPDATE_MODE",
+  "CMD_OTA_EXIT_UPDATE_MODE",
+  "CMD_OTA_GET_DEVICE_REFRESH_FIRMWARE_STATUS",
+  "CMD_OTA_GET_DEVICE_UPDATE_FILE_INFO_OFFSET",
+  "CMD_OTA_INQUIRE_DEVICE_IF_CAN_UPDATE",
+  "CMD_OTA_NOTIFY_UPDATE_CONTENT_SIZE",
+  "CMD_OTA_SEND_FIRMWARE_UPDATE_BLOCK",
+  "CMD_PHONE_NUMBER_PLAY_MODE",
+  "CMD_PUSH_MESSAGE_TO_DEVICE",
+  "CMD_REBOOT_DEVICE",
+  "CMD_RECEIVE_SPEECH_CANCEL",
+  "CMD_SETTINGS_COMMUNICATION_MTU",
+  "CMD_SET_DEVICE_STORAGE",
+  "CMD_TRANSLATION_MODE"
+ ],
+ "version": 1
+}

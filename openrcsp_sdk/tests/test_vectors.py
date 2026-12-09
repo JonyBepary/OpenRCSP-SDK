@@ -8,6 +8,7 @@ from pathlib import Path
 
 from openrcsp_sdk import jieli_auth as A
 from openrcsp_sdk import protocol as P
+from openrcsp_sdk import qcy_jl_new as Q
 from openrcsp_sdk import rfcomm_l2cap as R
 from openrcsp_sdk import state as S
 
@@ -96,6 +97,48 @@ class GoldenVectorTests(unittest.TestCase):
         self.assertEqual(link._parse_uih(bytes.fromhex(rf["uih_without_credit_hex"])), b"\xfe\xdc\xba\xef")
         self.assertEqual(link._parse_uih(bytes.fromhex(rf["uih_with_credit_hex"])), b"\xfe\xdc\xba\xef")
         self.assertEqual(link.tx_credits, 7)
+
+    def test_qcy_jl_new_vectors(self) -> None:
+        q = self.data["qcy_jl_new"]
+        self.assertEqual(Q.encode_read_frame(Q.QCY_CMD_BATTERY, sn=5).hex(), q["read_frame_hex"])
+        self.assertEqual(
+            Q.encode_write_frame(Q.QCY_CMD_ANC, bytes.fromhex("010302"), sn=2).hex(),
+            q["write_anc_frame_hex"],
+        )
+        push_frame = P.decode_frame(bytes.fromhex(q["push_anc_frame_hex"]))
+        cmd_id, params = Q.decode_item(push_frame.payload)
+        self.assertEqual(cmd_id, Q.QCY_CMD_ANC)
+        self.assertEqual(params.hex(), "010302")
+
+        vp = q["target_vid_pid"]
+        vid, pid = Q.parse_vid_pid(bytes.fromhex(vp["hex"]))
+        self.assertEqual(vid, vp["vid"])
+        self.assertEqual(pid, vp["pid"])
+        self.assertEqual(Q.is_qcy_jl_new_pid(pid), vp["is_qcy_jl_new"])
+
+        for vec in q["anc_modes"]:
+            with self.subTest(name=vec["name"]):
+                anc = Q.QcyAncSetting.decode(bytes.fromhex(vec["hex"]))
+                self.assertEqual(anc.mode_name, vec["mode"])
+                self.assertEqual(anc.scene_name, vec["scene"])
+                self.assertEqual(anc.strength, vec["strength"])
+                self.assertEqual(anc.encode().hex(), vec["hex"])
+
+        eq_vec = q["eq_v2_default"]
+        eq = Q.QcyEqV2.decode(bytes.fromhex(eq_vec["hex"]))
+        self.assertEqual(eq.eq_id, eq_vec["eq_id"])
+        self.assertEqual(eq.master_db, eq_vec["master_db"])
+        self.assertEqual(len(eq.bands), eq_vec["band_count"])
+        self.assertEqual(eq.encode().hex(), eq_vec["hex"])
+
+        self.assertEqual(
+            Q.decode_battery(bytes.fromhex(q["battery"]["hex"])),
+            q["battery"]["expected"],
+        )
+        self.assertEqual(
+            Q.decode_firmware(bytes.fromhex(q["firmware"]["hex"])),
+            q["firmware"]["expected"],
+        )
 
 
 if __name__ == "__main__":

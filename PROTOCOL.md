@@ -832,3 +832,55 @@ buds connected (no BlueZ transition fires in that case).
 Captured hashes: `base.apk`
 `fb933835f8b84fe87e950dee9075578558a11c9ccedd2e6226b34b37a7a63e73`,
 `libjl_eq.so` `9eba84a6f8a5a95a1306e8817fa49d372bac5373ef3e7e179532dfd9c2011e85`.
+
+---
+
+## 14. QCY `JL_NEW` (`CMD_CUSTOM = 0xFF` tunnel)  **[V]**
+
+Verified live on **QCY MeloBuds N20 Pro** (`HT20S`, JieLi `0x05D6`, Bluetooth 6.0 /
+`LMP 0x0E`, QCY VID `0x521C`, PID `0x8079`, firmware `2.2.11`, anonymized example
+address `00:11:22:33:44:55`) over Classic Bluetooth kernel `BTPROTO_RFCOMM` ch 1
+alongside A2DP audio. **No `RcspAuth` handshake was required.**
+
+### 14.1 Detection
+
+In `0x03 GetTargetInfo`, `LTV_VID_AND_PID` (type `0x0A`) carries 4 bytes
+`<vid_le_u16><pid_be_u16>` (e.g. `1c 52 80 79` -> VID `0x521C`, PID `0x8079`).
+Models with `(pid & 0x80F0) == 0x8070` use QCY's `JL_NEW` dialect: standard
+`0x07`/`0x08` SysInfo ANC (`attr 13`) and EQ (`attr 4`) return empty/are ignored,
+and QCY item TLV records are instead tunneled inside `0xFF CMD_CUSTOM`:
+
+```
+Read item:   FE DC BA C0 FF 00 04 <sn> FE 01 <cmd_id> EF
+Read reply:  FE DC BA 00 FF <len> 00 <sn> <cmd_id> <plen> <params...> EF
+Write item:  FE DC BA C0 FF <len> <sn> <cmd_id> <plen> <params...> EF
+Write ack:   FE DC BA 00 FF 00 02 00 <sn> EF
+DSP push:    FE DC BA 80 FF <len> <dev_sn> <cmd_id> <plen> <params...> EF
+```
+
+### 14.2 Verified item map (`QCY MeloBuds N20 Pro`, PID `0x8079`)
+
+| Item | Meaning | Payload / notes |
+|---|---|---|
+| `0x10` | Sleep mode (touch lock) | `01` on, `02` off (`two_off`) |
+| `0x14` | Auto power-off timer | `<minutes_le16><elapsed_le16>` (`0xFFFF` = disabled) |
+| `0x16` | Sound balance | `u8` `0..100` (`0x32` = 50 center) |
+| `0x17` | ANC / Transparency setting | `[mode, scene, strength]`; ANC DSP applies ~1.0–1.2 s after write and pushes `0x80` notification |
+| `0x1D` | Prompt tone volume | read `[vol, max_vol]` (e.g. `05 08`), write `[vol]` |
+| `0x22` | Parametric EQ v2 | `[eq_id, master_i16_le_centidb, {freq_u16_le, gain_i16_le_centidb, q_u16_le_centi, type_u8} x N]` |
+| `0x23` | LDAC toggle | `01` on, `00` off (`zero_off`; mutually exclusive with `0x24`) |
+| `0x24` | Multipoint toggle | `01` on, `00` off (`zero_off`; mutually exclusive with `0x23`) |
+| `0x2B` | Touch key mappings | `[key_id, action_id]` pairs |
+| `0x2F` | Battery (L / R / Case) | `[L, R, Case]`, bit 7 = charging, bits 0..6 = % (`0` = case unavailable/closed) |
+| `0x30` | Firmware version | 3 bytes (`02 02 0b` -> `2.2.11`) or 6 bytes (`L` + `R`) |
+| `0x32` | Environmental adaptation | `01` on, `00` off |
+| `0x4A` | Game mode status | read `[state, ...]` |
+
+#### `0x17` ANC `[mode, scene, strength]`
+
+| Mode | Scene | Strength | Meaning |
+|---|---|---|---|
+| `0x01` | `0x01` noisy / `0x02` commuting / `0x03` indoor | `0..2` | Active Noise Cancellation (low/mid/high) |
+| `0x01` | `0x04` anti-wind / `0x05` adaptive | `0x00` | Wind / Adaptive ANC |
+| `0x02` | `0x00` | `0x00` | Off |
+| `0x03` | `0x01` | `0x04` | Transparency |

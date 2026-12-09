@@ -386,5 +386,45 @@
     "mcc_pn_hex": "03ef15831102f00000f303000702",
     "mcc_msc_hex": "03ef09e305098c02",
     "mcc_test_hex": "03ef0d230970696e6702"
+  },
+  "qcy_jl_new": {
+    "read_frame_hex": "fedcbac0ff000405fe012fef",
+    "write_anc_frame_hex": "fedcbac0ff0006021703010302ef",
+    "push_anc_frame_hex": "fedcba80ff00060c1703010302ef",
+    "target_vid_pid": {
+      "hex": "1c528079",
+      "vid": 21020,
+      "pid": 32889,
+      "is_qcy_jl_new": true
+    },
+    "anc_modes": [
+      {"name": "anc_indoor_high", "hex": "010302", "mode": "anc", "scene": "indoor", "strength": 2},
+      {"name": "off", "hex": "020000", "mode": "off", "scene": "", "strength": 0},
+      {"name": "transparency", "hex": "030104", "mode": "transparency", "scene": "", "strength": 4},
+      {"name": "anc_adaptive", "hex": "010500", "mode": "anc", "scene": "adaptive", "strength": 0}
+    ],
+    "eq_v2_default": {
+      "hex": "01aefc18006cfd9600042b00c8004800029600c8fb4f0002c7019600500002b80bf401640002e015d4fe96000260225802960002bc3490016e0003",
+      "eq_id": 1,
+      "master_db": -8.5,
+      "band_count": 8
+    },
+    "battery": {
+      "hex": "646400",
+      "expected": {
+        "LeftBattery": 100,
+        "LeftCharging": false,
+        "RightBattery": 100,
+        "RightCharging": false,
+        "CaseBattery": 0,
+        "CaseCharging": false,
+        "Battery": 100,
+        "Charging": false
+      }
+    },
+    "firmware": {
+      "hex": "02020b",
+      "expected": "2.2.11"
+    }
   }
 }

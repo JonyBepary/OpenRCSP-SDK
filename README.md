@@ -164,3 +164,9 @@ C.FileTransferStart(path="/a.mp3", size=1024).encode()
 * `openrcsp_sdk/fileops.py` — read-file content (`0x24`: by name / cluster /
   dev+name, stop, cancel) and device-extend (`0x27`), including the vendor's
   GBK vs `\\U`+UTF-16LE name encoding.
+* `openrcsp_sdk/attrs.py` — every public attribute named; 16 typed decoders
+  (high&bass, voice toggles, scene denoise, smart-no-pick, adaptive ANC,
+  sound-card, fixed-len data…) with a named `RawAttr` fallback, plus builders.
+* `openrcsp_sdk/families.py` — Auracast assistant (`0x35`), translation mode
+  (`0x34`) and health push (`0xA1`) opcode containers (payloads opaque;
+  not exercised by this headset).

@@ -148,6 +148,93 @@
    "payload_hex": "02"
   }
  },
+ "attrs": {
+  "decoded_ids": [
+   0,
+   1,
+   4,
+   7,
+   11,
+   12,
+   13,
+   14,
+   16,
+   18,
+   19,
+   21,
+   22,
+   23,
+   24,
+   25
+  ],
+  "names_count": 55,
+  "samples": {
+   "adaptive_anc": {
+    "describe": "adaptive-anc on=True state=2 code=3",
+    "payload_hex": "010203",
+    "type": 21
+   },
+   "battery": {
+    "describe": "attr0=88",
+    "payload_hex": "58",
+    "type": 0
+   },
+   "fixed_len": {
+    "describe": "dynamic-limiter (1 B)",
+    "payload_hex": "01ff",
+    "type": 16
+   },
+   "high_bass": {
+    "describe": "high&bass arg2=3 arg1=-2",
+    "payload_hex": "00000003fffffffe",
+    "type": 11
+   },
+   "phone_status": {
+    "describe": "phone-status=2",
+    "payload_hex": "02",
+    "type": 15
+   },
+   "raw_hearing": {
+    "describe": "attr20: 0102",
+    "payload_hex": "0102",
+    "type": 20
+   },
+   "scene_denoise": {
+    "describe": "scene-denoise v0 balance",
+    "payload_hex": "0002",
+    "type": 23
+   },
+   "smart_no_pick": {
+    "describe": "smart-no-pick v0 op=0 on=True",
+    "payload_hex": "000001",
+    "type": 22
+   },
+   "sound_card": {
+    "describe": "sound-card kind=1 value=200",
+    "payload_hex": "0100c8",
+    "type": 19
+   },
+   "sound_card_eq": {
+    "describe": "sound-card eq gains=[10, 20, 30]",
+    "payload_hex": "030a141e",
+    "type": 18
+   },
+   "wind_noise": {
+    "describe": "wind-noise-detection v0 on",
+    "payload_hex": "0001",
+    "type": 24
+   }
+  },
+  "u8_ids": [
+   5,
+   6,
+   9,
+   10,
+   15,
+   26,
+   27
+  ]
+ },
  "eq_preset": {
   "expected_freqs": [
    31,
@@ -237,6 +324,49 @@
    "name": "dynamic_mode_6"
   }
  ],
+ "families": {
+  "auracast": {
+   "actions": {
+    "0": "read",
+    "1": "set",
+    "2": "notify"
+   },
+   "ops": {
+    "1": "scan-broadcast",
+    "2": "notify-broadcast-info",
+    "3": "device-state",
+    "32": "device-login",
+    "33": "modify-login-password",
+    "34": "broadcast-settings",
+    "35": "reboot-device",
+    "4": "broadcast-control",
+    "5": "notify-broadcast-state"
+   },
+   "sample": {
+    "encode_hex": "010102",
+    "op": 1,
+    "payload_hex": "0102"
+   }
+  },
+  "health": {
+   "sample_payload_hex": "aabb"
+  },
+  "translation": {
+   "ops": {
+    "0": "read-mode",
+    "1": "set-mode",
+    "2": "notify-mode",
+    "3": "push-audio",
+    "4": "check-cache",
+    "5": "notify-cache"
+   },
+   "sample": {
+    "encode_hex": "0103",
+    "op": 1,
+    "payload_hex": "03"
+   }
+  }
+ },
  "features": {
   "file_transfer_start": {
    "flag": 1,

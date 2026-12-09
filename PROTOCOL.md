@@ -1642,3 +1642,96 @@ Order of work before enabling writes for real hardware:
 
 Nothing in the SDK, the daemon, the GUI or the CLI sends `0xE3` on its own, and
 there is no "flash firmware" command anywhere.
+
+---
+
+## 26. Attribute parity (`attrs.py`)
+
+Every public attribute id (55 from `reference.SYS_INFO_ATTRS`) now has a name, and
+**16** of them decode to typed values. Anything else is returned as
+:class:`RawAttr` **with its vendor name and raw bytes** — no guessed layout.
+
+| Attr | Vendor name | Decoded as |
+|---|---|---|
+| 0 | `?` | <lambda> |
+| 1 | `?` | <lambda> |
+| 4 | `?` | eq_value |
+| 7 | `?` | light |
+| 11 | `?` | high_bass |
+| 12 | `?` | eq_preset |
+| 13 | `?` | current_noise_mode |
+| 14 | `?` | all_noise_modes |
+| 16 | `?` | fixed_len_data |
+| 18 | `?` | sound_card_eq_gain |
+| 19 | `?` | sound_card_info |
+| 21 | `?` | adaptive_data |
+| 22 | `?` | smart_no_pick |
+| 23 | `?` | scene_denoise |
+| 24 | `?` | decode |
+| 25 | `?` | decode |
+
+Single-byte attributes (`U8Value`): 5 `file-type`, 6 `cur-mode-type`, 9 `emitter-mode`, 10 `emitter-connect-status`, 15 `phone-status`, 26 `ai`, 27 `double-connect`
+
+Typed value classes: `HighBass`, `VoiceToggle` (version + on), `SceneDenoise`,
+`SmartNoPick`, `AdaptiveData`, `SoundCardInfo`, `SoundCardEqGain`, `FixedLenData`,
+plus the existing `EqValue`, `VoiceMode`, `LightState`.
+
+```python
+from openrcsp_sdk import attrs as A, protocol as P
+A.parse_attr(P.Attr(21, b"\x01\x02\x03")).describe()   # adaptive-anc on=True state=2 code=3
+A.parse_attr(P.Attr(20, b"\x01\x02")).describe()        # SYS_INFO_ATTR_HEARING_ASSIST: 0102
+```
+
+Builders (verified serializers): `light_attr`, `high_bass_attr`,
+`voice_toggle_attr`, `scene_denoise_attr`, `smart_no_pick_attr`,
+`adaptive_anc_attr`.
+
+**Namespace caveat:** attribute ids are per function namespace (public `0xFF`,
+music `0x01`, RTC `0x02`, …). `parse_attr()` decodes the public namespace;
+music/ID3 and RTC have their own modules (`music.py`, `alarm.py`).
+
+## 27. Remaining opcode families (`families.py`)
+
+Containers whose inner payloads are still unverified, implemented as
+``op u8 + payload`` so the opcode space is covered: Auracast assistant (`0x35`),
+translation mode (`0x34`) and health push (`0xA1`, opaque blob).
+
+### 27.1 Auracast assistant — `0x35`
+
+| Op | Name |
+|---|---|
+| 1 | `scan-broadcast` |
+| 2 | `notify-broadcast-info` |
+| 3 | `device-state` |
+| 4 | `broadcast-control` |
+| 5 | `notify-broadcast-state` |
+| 32 | `device-login` |
+| 33 | `modify-login-password` |
+| 34 | `broadcast-settings` |
+| 35 | `reboot-device` |
+
+Actions: `0` read, `1` set, `2` notify; broadcast sources `1` add, `2` remove.
+
+### 27.2 Translation mode — `0x34`
+
+| Op | Name |
+|---|---|
+| 0 | `read-mode` |
+| 1 | `set-mode` |
+| 2 | `notify-mode` |
+| 3 | `push-audio` |
+| 4 | `check-cache` |
+| 5 | `notify-cache` |
+
+The payload after the op byte is kept opaque (`TranslationModePayload`/
+`NotifyModeParam`/`CacheBufInfo` layouts are not verified).
+
+### 27.3 Health push — `0xA1`
+
+Payload is a ``BaseInfo.toData()`` blob; exposed as :class:`HealthPush` with the
+bytes untouched.
+
+**None of these three are exercised by the HOCO EQ34 Plus ANC** (headset,
+`functionMask 0x00000000`); they exist so the library covers the vendor surface
+for devices that do implement them, and they are the honest place to start when
+such a device shows up.

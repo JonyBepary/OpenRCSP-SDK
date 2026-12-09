@@ -10,7 +10,9 @@ from openrcsp_sdk import dialect as D
 from openrcsp_sdk import jieli_auth as A
 from openrcsp_sdk import protocol as P
 from openrcsp_sdk import alarm as ALM
+from openrcsp_sdk import attrs as ATT
 from openrcsp_sdk import commands as CMD
+from openrcsp_sdk import families as FAM
 from openrcsp_sdk import fileops as FOP
 from openrcsp_sdk import filetransfer as FT
 from openrcsp_sdk import music as MUS
@@ -441,6 +443,38 @@ class GoldenVectorTests(unittest.TestCase):
                 self.assertEqual(d.encode().hex(), de[key]["payload_hex"])
         for code, name in de["ops"].items():
             self.assertEqual(FOP.EXTEND_OPS[int(code)], name)
+
+    def test_attr_and_family_vectors(self) -> None:
+        """Attribute decoders (typed + raw fallback) and the misc opcode families."""
+        attrs = self.data["attrs"]
+        self.assertEqual(len(ATT.ATTR_NAMES), attrs["names_count"])
+        self.assertEqual(sorted(ATT.DECODERS), attrs["decoded_ids"])
+        self.assertEqual(sorted(ATT.U8_ATTRS), attrs["u8_ids"])
+        for name, vec in attrs["samples"].items():
+            with self.subTest(sample=name):
+                parsed = ATT.parse_attr(P.Attr(vec["type"], bytes.fromhex(vec["payload_hex"])))
+                self.assertEqual(ATT.describe_attr(parsed), vec["describe"])
+
+        fam = self.data["families"]
+        for code, label in fam["auracast"]["ops"].items():
+            self.assertEqual(FAM.AURACAST_OPS[int(code)], label)
+        for code, label in fam["auracast"]["actions"].items():
+            self.assertEqual(FAM.AURACAST_ACTIONS[int(code)], label)
+        a = fam["auracast"]["sample"]
+        msg = FAM.AuracastAssistant(op=a["op"], payload=bytes.fromhex(a["payload_hex"]))
+        self.assertEqual(msg.encode().hex(), a["encode_hex"])
+        self.assertEqual(FAM.AuracastAssistant.decode(msg.encode()), msg)
+
+        for code, label in fam["translation"]["ops"].items():
+            self.assertEqual(FAM.TRANSLATION_OPS[int(code)], label)
+        t = fam["translation"]["sample"]
+        tmsg = FAM.TranslationMode(op=t["op"], payload=bytes.fromhex(t["payload_hex"]))
+        self.assertEqual(tmsg.encode().hex(), t["encode_hex"])
+        self.assertEqual(FAM.TranslationMode.decode(tmsg.encode()), tmsg)
+
+        self.assertEqual(FAM.HealthPush(bytes.fromhex(
+            fam["health"]["sample_payload_hex"])).encode().hex(),
+            fam["health"]["sample_payload_hex"])
 
     def test_rfcomm_l2cap_vectors(self) -> None:
         rf = self.data["rfcomm_l2cap"]

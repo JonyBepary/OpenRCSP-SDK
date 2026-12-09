@@ -14,6 +14,7 @@ All core modules use **Python stdlib only** (no third-party dependencies):
 | Module | Role |
 | :--- | :--- |
 | `openrcsp_sdk.protocol` | `Frame`, `FrameDecoder`, `Attr`, `LTV`, `VoiceMode`, `EqValue`, `EqPreset` |
+| `openrcsp_sdk.dialect` | `RcspDialect` ABC, `DefaultRcspDialect`, `register_dialect()`, `select_dialect()` |
 | `openrcsp_sdk.jieli_auth` | `RcspAuth` (Bluetooth Core E1 / SAFER+ 16-byte challenge/response) |
 | `openrcsp_sdk.eq` | Factory presets, RBJ peaking biquad math, PipeWire & CamillaDSP exporters |
 | `openrcsp_sdk.state` | Pure `DeviceState`, `parse_adv_push` (`0xC2`), `state_changes_from_attrs`, clamping |

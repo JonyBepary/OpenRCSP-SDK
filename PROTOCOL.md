@@ -1263,3 +1263,102 @@ not method bodies; iOS-specific behaviours (e.g. `JLOtaFlowProcessor` state
 transitions) are inferred from selector names plus the Android implementation
 they mirror. Sections are also noisy — `spec/ios_reference.json` keeps only
 filtered JL classes/selectors.
+
+---
+
+## 19. PublicSettings — `0x33`
+
+The generic settings channel (screen brightness, flashlight, SDK messages, …).
+Verified from `SettingData.toData()` + `SettingFunction.convertData()`:
+
+```
+version u8 | function u16 BE | funcVersion u8 | op u8 | payload…
+```
+
+| Op | Meaning |
+|---|---|
+| 0 | `read` |
+| 1 | `set` |
+| 2 | `notify` |
+
+| Function id | Name |
+|---|---|
+| 1 | `brightness` |
+| 2 | `flashlight` |
+| 3 | `bound-device-state` |
+| 4 | `using-resource` |
+| 5 | `4g-network` |
+| 6 | `replace-tone-file` |
+| 7 | `screen-info` |
+| 8 | `sdk-message` |
+
+```python
+from openrcsp_sdk import settings as S
+msg = S.PublicSetting.write(S.FUNC_BRIGHTNESS, b"\x64")   # 100 %
+msg.encode().hex()          # '000001000164'
+S.PublicSetting.read(S.FUNC_FLASHLIGHT).encode().hex()   # '000002000000'
+```
+
+`S.brightness_level()` / `S.flashlight_state()` decode the two payloads we
+verified; other functions carry opaque payloads for now.
+
+## 20. Music / ID3 — SysInfo functions `0x00` and `0x01`
+
+From `RcspEventHandler.parseMusicData` and the ID3 branch.
+
+| Namespace | Attr | Layout |
+|---|---|---|
+| `0x01` music | 0 status | `bit0` playing · `u32 BE current` **s** · `u32 BE total` **s** · `u8` dev |
+| `0x01` music | 1 name | `u32 BE index` · `u8` encoding (1 = GBK, else UTF-16LE) · text |
+| `0x01` music | 2 play mode | `u8` mode |
+| `0x00` ID3 | 0/1/2 | title / artist / album — UTF-8, NUL-terminated |
+| `0x00` ID3 | 6 | total time `u16 BE` (seconds) |
+| `0x00` ID3 | 7 | play status, `bit0` |
+| `0x00` ID3 | 8 | current time `u32 BE` **milliseconds** (SDK divides by 1000) |
+
+Play modes:
+
+| Value | Name |
+|---|---|
+| 0 | `loop-all` |
+| 1 | `loop-single` |
+| 2 | `sequential` |
+| 3 | `random` |
+| 4 | `loop-folder` |
+
+```python
+from openrcsp_sdk import music as M
+M.parse_music_status(attrs).describe()    # 'playing 30s/120s dev2'
+M.parse_id3(attrs).describe()             # 'Artist – Title – Album [playing 65s/120s]'
+```
+
+## 21. Command catalog (`spec/jieli_commands.json`)
+
+Generated from the decompiled `jl_bluetooth_rcsp` 4.2.0 sources
+(`spec/tools/extract_commands.py`): **46 command classes**,
+**70 opcodes**, and for each one the command class, the
+parameter/response class, the declared fields (order + Java type) and — where the
+vendor serializer is straightforward — the **wire order with encodings**:
+
+```
+0x03 GetTargetInfoCmd  param=GetTargetInfoParam
+     wire=[mask u32be, platform u8]      fields=[mask int, platform byte]
+0x07 GetSysInfoCmd     param=GetSysInfoParam
+     wire=[function u8, mask u32be]
+0x16 StartFileTransferCmd param=StartFileTransferParam
+     wire=[flag u8, size u32be, path]
+```
+
+`spec/COMMANDS.md` is the rendered table. **This catalog is a map, not a finished
+codec**: field order/types come from decompiled declarations, so a payload layout
+is only trustworthy once verified against the vendor serializer (as `commands.py`,
+`settings.py`, `music.py` and `ota.py` are). 28
+vendor opcodes have no command subclass in the RCSP package (they are handled by
+raw parameter/response classes, e.g. some Auracast/health paths) and are listed
+in the catalog as `opcodes_without_command_class`.
+
+Regenerate:
+
+```bash
+python3 spec/tools/extract_commands.py /path/to/decomp/rcsp/sources
+```

@@ -382,6 +382,66 @@
    "vendor_name": "CMD_EXTRA_CUSTOM"
   }
  ],
+ "music": {
+  "id3": {
+   "attrs": [
+    {
+     "payload_hex": "5469746c65",
+     "type": 0
+    },
+    {
+     "payload_hex": "417274697374",
+     "type": 1
+    },
+    {
+     "payload_hex": "416c62756d",
+     "type": 2
+    },
+    {
+     "payload_hex": "0078",
+     "type": 6
+    },
+    {
+     "payload_hex": "01",
+     "type": 7
+    },
+    {
+     "payload_hex": "0000fde8",
+     "type": 8
+    }
+   ],
+   "expected": {
+    "album": "Album",
+    "artist": "Artist",
+    "current_time": 65,
+    "playing": true,
+    "title": "Title",
+    "total_time": 120
+   }
+  },
+  "name_utf16": {
+   "encoding": 0,
+   "index": 7,
+   "name": "Song",
+   "payload_hex": "000000070053006f006e006700"
+  },
+  "play_modes": {
+   "0": "loop-all",
+   "1": "loop-single",
+   "2": "sequential",
+   "3": "random",
+   "4": "loop-folder"
+  },
+  "status": {
+   "fields": {
+    "current": 30,
+    "device": 2,
+    "playing": true,
+    "total": 120
+   },
+   "payload_hex": "010000001e0000007802"
+  }
+ },
  "ota": {
   "content_size": {
    "payload_hex": "0001000000002000",
@@ -552,6 +612,36 @@
    "length": 256,
    "offset": 1024,
    "payload_hex": "000004000100"
+  }
+ },
+ "public_settings": {
+  "brightness_set": {
+   "data_hex": "64",
+   "func_version": 0,
+   "function": 1,
+   "op": 1,
+   "payload_hex": "000001000164",
+   "version": 0
+  },
+  "flashlight_read": {
+   "function": 2,
+   "op": 0,
+   "payload_hex": "0000020000"
+  },
+  "functions": {
+   "1": "brightness",
+   "2": "flashlight",
+   "3": "bound-device-state",
+   "4": "using-resource",
+   "5": "4g-network",
+   "6": "replace-tone-file",
+   "7": "screen-info",
+   "8": "sdk-message"
+  },
+  "ops": {
+   "0": "read",
+   "1": "set",
+   "2": "notify"
   }
  },
  "qcy_jl_new": {

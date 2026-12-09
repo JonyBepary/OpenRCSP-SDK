@@ -141,3 +141,13 @@ C.LightState.scene(11).to_attr()                 # Attr for 0x08 SetSysInfo
 C.parse_key_settings(bytes.fromhex("010105"))    # [KeySetting(key=1, action=1, function=5)]
 C.FileTransferStart(path="/a.mp3", size=1024).encode()
 ```
+
+### Settings, music and the command catalog
+
+* `openrcsp_sdk/settings.py` — `0x33 PublicSettings` (`version|function u16|
+  funcVersion|op|payload`), op/function tables, brightness/flashlight helpers.
+* `openrcsp_sdk/music.py` — now-playing status, file name (GBK/UTF-16LE),
+  play mode and ID3 metadata parsing.
+* `spec/jieli_commands.json` + `spec/COMMANDS.md` — generated catalog of all 46
+  command classes / 70 opcodes with fields and inferred wire order
+  (`spec/tools/extract_commands.py`).

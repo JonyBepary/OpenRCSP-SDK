@@ -10,6 +10,8 @@ from openrcsp_sdk import dialect as D
 from openrcsp_sdk import jieli_auth as A
 from openrcsp_sdk import protocol as P
 from openrcsp_sdk import commands as CMD
+from openrcsp_sdk import music as MUS
+from openrcsp_sdk import settings as SET
 from openrcsp_sdk import ota as OTA
 from openrcsp_sdk import reference as REF
 from openrcsp_sdk import qcy_jl_new as Q
@@ -248,6 +250,43 @@ class GoldenVectorTests(unittest.TestCase):
         self.assertEqual(start.encode().hex(), f["file_transfer_start"]["payload_hex"])
         stop = CMD.FileTransferStop.decode(bytes.fromhex(f["file_transfer_stop"]["payload_hex"]))
         self.assertEqual(stop.reason, f["file_transfer_stop"]["reason"])
+
+    def test_public_settings_vectors(self) -> None:
+        v = self.data["public_settings"]
+        msg = SET.PublicSetting.decode(bytes.fromhex(v["brightness_set"]["payload_hex"]))
+        self.assertEqual((msg.version, msg.function, msg.func_version, msg.op),
+                         (v["brightness_set"]["version"], v["brightness_set"]["function"],
+                          v["brightness_set"]["func_version"], v["brightness_set"]["op"]))
+        self.assertEqual(msg.payload.hex(), v["brightness_set"]["data_hex"])
+        self.assertEqual(msg.encode().hex(), v["brightness_set"]["payload_hex"])
+        read = SET.PublicSetting.decode(bytes.fromhex(v["flashlight_read"]["payload_hex"]))
+        self.assertEqual((read.function, read.op),
+                         (v["flashlight_read"]["function"], v["flashlight_read"]["op"]))
+        for code, name in v["ops"].items():
+            self.assertEqual(SET.OPS[int(code)], name)
+        for code, name in v["functions"].items():
+            self.assertEqual(SET.FUNCTIONS[int(code)], name)
+
+    def test_music_vectors(self) -> None:
+        v = self.data["music"]
+        st = MUS.MusicStatus.decode(bytes.fromhex(v["status"]["payload_hex"]))
+        for field, value in v["status"]["fields"].items():
+            self.assertEqual(getattr(st, field), value, field)
+        self.assertEqual(st.encode().hex(), v["status"]["payload_hex"])
+
+        nm = MUS.MusicName.decode(bytes.fromhex(v["name_utf16"]["payload_hex"]))
+        self.assertEqual((nm.index, nm.encoding, nm.name),
+                         (v["name_utf16"]["index"], v["name_utf16"]["encoding"],
+                          v["name_utf16"]["name"]))
+        self.assertEqual(nm.encode().hex(), v["name_utf16"]["payload_hex"])
+
+        attrs = [P.Attr(a["type"], bytes.fromhex(a["payload_hex"]))
+                 for a in v["id3"]["attrs"]]
+        info = MUS.parse_id3(attrs)
+        for field, value in v["id3"]["expected"].items():
+            self.assertEqual(getattr(info, field), value, field)
+        for code, name in v["play_modes"].items():
+            self.assertEqual(MUS.PLAY_MODES[int(code)], name)
 
     def test_rfcomm_l2cap_vectors(self) -> None:
         rf = self.data["rfcomm_l2cap"]

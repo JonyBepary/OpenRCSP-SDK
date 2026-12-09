@@ -23,8 +23,10 @@ from .protocol import (
     CMD_GET_ADV_INFO,
     CMD_GET_SYS_INFO,
     CMD_NOTIFY_ADV_INFO,
+    CMD_PUBLIC_SETTINGS,
     CMD_SET_SYS_INFO,
     CMD_UPDATE_SYS_INFO,
+    FUNC_MUSIC,
     FUNC_PUBLIC,
     Attr,
     EqValue,
@@ -133,6 +135,12 @@ class DefaultRcspDialect(RcspDialect):
                 ),
             ),
             RcspRequest(CMD_GET_ADV_INFO, b"\xff\xff\xff\xff", timeout=2.0),
+            # music namespace: status | file name (read-only, best effort)
+            RcspRequest(
+                CMD_GET_SYS_INFO,
+                get_sysinfo_payload(FUNC_MUSIC, mask_for(0, 1)),
+                timeout=2.0,
+            ),
         ]
         if not state.eq_freqs:
             reqs.append(
@@ -158,7 +166,10 @@ class DefaultRcspDialect(RcspDialect):
         self, opcode: int, payload: bytes, state: statemod.DeviceState
     ) -> Dict[str, object]:
         if opcode == CMD_GET_SYS_INFO and len(payload) > 1:
-            return statemod.state_changes_from_attrs(decode_attrs(payload[1:]), state)
+            return statemod.state_changes_for_function(
+                payload[0], decode_attrs(payload[1:]), state)
+        if opcode == CMD_PUBLIC_SETTINGS and payload:
+            return statemod.settings_changes(payload)
         if opcode == CMD_GET_ADV_INFO and payload:
             return statemod.parse_adv_info(payload)
         return {}
@@ -169,7 +180,10 @@ class DefaultRcspDialect(RcspDialect):
         if frame.opcode == CMD_NOTIFY_ADV_INFO:
             return statemod.parse_adv_push(frame.payload)
         if frame.opcode == CMD_UPDATE_SYS_INFO and len(frame.payload) > 1:
-            return statemod.state_changes_from_attrs(decode_attrs(frame.payload[1:]), state)
+            return statemod.state_changes_for_function(
+                frame.payload[0], decode_attrs(frame.payload[1:]), state)
+        if frame.opcode == CMD_PUBLIC_SETTINGS and frame.payload:
+            return statemod.settings_changes(frame.payload)
         return {}
 
     def build_set_anc(

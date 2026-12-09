@@ -94,5 +94,49 @@ class StateTests(unittest.TestCase):
         self.assertEqual(S.state_changes_from_attrs(attrs), {})
 
 
+class NamespaceTests(unittest.TestCase):
+    """music (0x01) / ID3 (0x00) / RTC (0x02) / PublicSettings (0x33)."""
+
+    def test_music_namespace(self) -> None:
+        status = bytes([1]) + struct.pack(">II", 30, 120) + bytes([0])
+        name = struct.pack(">I", 3) + b"\x00" + "Song".encode("utf-16le")
+        payload = bytes([0x01]) + P.encode_attrs([
+            P.Attr(0, status), P.Attr(1, name), P.Attr(2, b"\x03")])
+        changes = S.state_changes_for_function(0x01, P.decode_attrs(payload[1:]))
+        self.assertEqual(changes["MusicPlaying"], True)
+        self.assertEqual((changes["MusicTime"], changes["MusicTotal"]), (30, 120))
+        self.assertEqual(changes["MusicTitle"], "Song")
+        self.assertEqual(changes["PlayMode"], 3)
+
+    def test_id3_namespace(self) -> None:
+        attrs = [P.Attr(0, b"Title"), P.Attr(1, b"Artist"), P.Attr(2, b"Album"),
+                 P.Attr(6, struct.pack(">H", 200)),
+                 P.Attr(7, b"\x01"), P.Attr(8, struct.pack(">I", 12000))]
+        changes = S.state_changes_for_function(0x00, attrs)
+        self.assertEqual((changes["MusicTitle"], changes["MusicArtist"], changes["MusicAlbum"]),
+                         ("Title", "Artist", "Album"))
+        self.assertEqual((changes["MusicTime"], changes["MusicTotal"]), (12, 200))
+        self.assertTrue(changes["MusicPlaying"])
+
+    def test_rtc_namespace(self) -> None:
+        attrs = [P.Attr(4, b"\x02"), P.Attr(2, b"\x01")]
+        changes = S.state_changes_for_function(0x02, attrs)
+        self.assertEqual((changes["RtcVersion"], changes["AlarmIndex"]), (2, 1))
+
+    def test_public_namespace_still_works(self) -> None:
+        changes = S.state_changes_for_function(
+            0xFF, [P.Attr(P.ATTR_VOLUME, b"\x14")])
+        self.assertEqual(changes["Volume"], 20)
+
+    def test_public_settings(self) -> None:
+        from openrcsp_sdk import settings as SET
+
+        msg = SET.PublicSetting.write(SET.FUNC_BRIGHTNESS, b"\x64")
+        self.assertEqual(S.settings_changes(msg.encode()), {"Brightness": 100})
+        flash = SET.PublicSetting.write(SET.FUNC_FLASHLIGHT, b"\x01")
+        self.assertEqual(S.settings_changes(flash.encode()), {"Flashlight": True})
+        self.assertEqual(S.settings_changes(b"\x00"), {})
+
+
 if __name__ == "__main__":
     unittest.main()

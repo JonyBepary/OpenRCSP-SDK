@@ -374,6 +374,12 @@ def light_attr(state: "cmdmod.LightState") -> Attr:
     return Attr(ATTR_LIGHT, state.encode())
 
 
+def default_light(on: bool = True) -> "cmdmod.LightState":
+    """Neutral light state used when the device has not reported one yet."""
+    return cmdmod.LightState(switch_state=1 if on else 0, light_mode=0,
+                             red=0xFF, green=0xFF, blue=0xFF, luminance=0xFF)
+
+
 def high_bass_attr(arg1: int, arg2: int) -> Attr:
     """Attr 11 builder (vendor copies the second argument first, see PROTOCOL §5.5)."""
     return Attr(ATTR_HIGH_AND_BASS, HighBass(arg2=arg2, arg1=arg1).encode())
@@ -401,6 +407,6 @@ __all__ = [
     "RawAttr", "U8Value", "HighBass", "VoiceToggle", "SceneDenoise", "SmartNoPick",
     "AdaptiveData", "SoundCardInfo", "SoundCardEqGain", "FixedLenData",
     "parse_attr", "parse_attrs", "describe_attr",
-    "light_attr", "high_bass_attr", "voice_toggle_attr", "scene_denoise_attr",
+    "light_attr", "default_light", "high_bass_attr", "voice_toggle_attr", "scene_denoise_attr",
     "smart_no_pick_attr", "adaptive_anc_attr",
 ]

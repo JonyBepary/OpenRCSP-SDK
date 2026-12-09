@@ -1362,3 +1362,108 @@ Regenerate:
 ```bash
 python3 spec/tools/extract_commands.py /path/to/decomp/rcsp/sources
 ```
+
+---
+
+## 22. RTC alarms (`0x25` expand channel + `SysInfo` namespace `2`)
+
+Alarms are RCSP-only (the OTA SDK has no RTC code). Verified against the vendor
+RCSP 4.2.0 SDK; the full device-side parser ships inside the app's SDK copy
+(`com/jieli/bluetooth/tool/RcspEventHandler.g(...)`, alarm list ~lines 1560-1630).
+
+### 22.1 Where it lives
+
+| Piece | Location (decompiled AAR) |
+|---|---|
+| API | `impl/rcsp/RTCImpl.java`, `interfaces/rcsp/IRTCOp.java` |
+| Builders | `utils/CommandBuilder.java` — set 343, delete 349, stop 355, get 364, audition 368, stop-audition 379, default bells 388, bell args 813/817 |
+| Serializer | `bean/device/alarm/AlarmBean.java:147` (`toAttrbean`) |
+| Beans | `bean/device/alarm/{AlarmBean,AlarmListInfo,DefaultAlarmBell}.java` |
+| `0x25` | `bean/command/AlarmExpandCmd.java`, `bean/cmdHandler/AlarmExpandCmdHandler.java` |
+
+iOS mirror: `JL_AlarmClockManager`, `JLModel_AlarmSetting`, `JLModel_RTC`,
+selectors `cmdRtcGetAlarms:`, `cmdRtcSetArray:Result:`,
+`cmdRtcDeleteIndexArray:Result:`, `cmdRtcOperate:Index:Setting:Result:`,
+`cmdRtcAudition:Option:result:`, `cmdRtcStopResult:`.
+
+### 22.2 Namespace and attributes
+
+`0x07`/`0x08` with **function `2`**:
+
+| Attr | Meaning | Read mask |
+|---|---|---|
+| 0 | RTC time | `0x01` |
+| **1** | **alarm list** | **`0x92`** (`146` = list + version + expand flag) |
+| 2 | current alarm index | `0x04` |
+| 3 | stop alarm | `0x08` |
+| 4 | alarm version | `0x10` |
+| 5 | default bell list | `0x20` (`32`) |
+| 6 | audition | `0x40` |
+| 7 | expand flag | `0x80` |
+
+### 22.3 Alarm list (attr 1)
+
+```
+op u8          0 add/modify · 1 delete-by-index · 2 stop
+count u8
+op 0, per alarm:
+  index · open(0/1) · repeatMode · hour · minute · nameLen · name(utf8)
+  version 1 only: bellType · devIndex · bellCluster u32 BE · bellNameLen · bellName(utf8)
+op 1, per alarm: index
+op 2: the payload is just `02` (no count byte)
+```
+
+Example (`index 1, open, repeat 2, 07:30, "Wake"`):
+
+```
+00 01 01 01 02 07 1e 04 57616b65
+op cnt idx opn rpt hr mn nlen "Wake"
+```
+
+Version 1 entry additionally carries `bell_type`, `dev_index`,
+`bell_cluster` (u32 BE) and a length-prefixed `bellName`.
+
+`repeat_mode` stays a raw byte: the SDK does not enumerate the values (the app
+only has UI strings — `none/day/week/month/hour`), so treat
+`REPEAT_MODE_HINTS` as a hint, not a contract.
+
+### 22.4 Audition (attr 6)
+
+```
+01 bellType bellIndex cluster u32 BE        (7 bytes)
+```
+
+### 22.5 Bell arguments — opcode `0x25`
+
+Payload = `op u8` + data:
+
+| op | data | meaning |
+|---|---|---|
+| 0 | `index u8` | read one alarm's bell args |
+| 1 | one BellArg record | write bell args |
+
+A **BellArg record** is length-prefixed: `[len=4][index][count][interval][duration]`
+(5 bytes). Each value byte holds the value in bits 0-3 and a "can set" flag in
+bit 7:
+
+```
+04 03 85 02 89      len, index 3, count 5 (settable), interval 2, duration 9 (settable)
+```
+
+The op-0 response is a concatenation of such records
+(`AlarmExpandCmd$ReadRtcBellArgsResponse.fromBytes` walks `declared+1` chunks).
+
+### 22.6 Usage
+
+```python
+from openrcsp_sdk import alarm as A
+from openrcsp_sdk.protocol import CMD_SET_SYS_INFO, FUNC_RTC, set_sysinfo_payload
+
+entries = [A.AlarmEntry(index=1, hour=7, minute=30, name="Wake")]
+payload = set_sysinfo_payload(FUNC_RTC, [A.alarm_list_attr(entries)])
+
+A.delete_alarm_attr([1])          # attr payload for deleting index 1
+A.stop_alarm_attr()               # 02
+A.audition_attr(2, 5, 0)          # play bell type 2 / index 5
+A.set_bell_args_payload(A.BellArg(index=3, count=5, interval=2, duration=9))
+```

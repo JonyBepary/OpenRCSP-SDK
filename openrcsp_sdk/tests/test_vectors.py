@@ -9,6 +9,7 @@ from pathlib import Path
 from openrcsp_sdk import dialect as D
 from openrcsp_sdk import jieli_auth as A
 from openrcsp_sdk import protocol as P
+from openrcsp_sdk import alarm as ALM
 from openrcsp_sdk import commands as CMD
 from openrcsp_sdk import music as MUS
 from openrcsp_sdk import settings as SET
@@ -287,6 +288,60 @@ class GoldenVectorTests(unittest.TestCase):
             self.assertEqual(getattr(info, field), value, field)
         for code, name in v["play_modes"].items():
             self.assertEqual(MUS.PLAY_MODES[int(code)], name)
+
+    def test_alarm_vectors(self) -> None:
+        """RTC alarm payloads (0x08 fn 2 attr 1) and 0x25 bell-arg records."""
+        v = self.data["alarms"]
+        self.assertEqual(ALM.FUNC_RTC, v["function"])
+        for name, attr_id in v["attribute_ids"].items():
+            self.assertEqual(getattr(ALM, f"ATTR_RTC_{name.upper()}"), attr_id, name)
+        self.assertEqual(ALM.ALARM_LIST_MASK, v["masks"]["alarm_list"])
+        self.assertEqual(ALM.DEFAULT_BELL_LIST_MASK, v["masks"]["default_bell_list"])
+        self.assertEqual(ALM.OP_ADD_OR_MODIFY, v["ops"]["add_or_modify"])
+        self.assertEqual(ALM.OP_DELETE, v["ops"]["delete"])
+        self.assertEqual(ALM.OP_STOP, v["ops"]["stop"])
+
+        legacy = ALM.decode_alarm_list(bytes.fromhex(v["list_legacy"]["payload_hex"]))
+        self.assertEqual(len(legacy), 1)
+        for field, value in v["list_legacy"]["entry"].items():
+            self.assertEqual(getattr(legacy[0], field), value, field)
+        self.assertEqual(ALM.encode_alarm_list(legacy).hex(), v["list_legacy"]["payload_hex"])
+
+        v1 = ALM.decode_alarm_list(bytes.fromhex(v["list_v1"]["payload_hex"]),
+                                   version=ALM.ALARM_VERSION_BELL)
+        for field, value in v["list_v1"]["entry"].items():
+            self.assertEqual(getattr(v1[0], field), value, field)
+        self.assertEqual(
+            ALM.encode_alarm_list(v1, version=ALM.ALARM_VERSION_BELL).hex(),
+            v["list_v1"]["payload_hex"])
+
+        deleted = ALM.decode_alarm_list(bytes.fromhex(v["delete"]["payload_hex"]))
+        self.assertEqual([e.index for e in deleted], v["delete"]["indices"])
+        self.assertEqual(ALM.encode_delete(v["delete"]["indices"]).hex(),
+                         v["delete"]["payload_hex"])
+        self.assertEqual(ALM.stop_payload().hex(), v["stop"]["payload_hex"])
+
+        audition = bytes.fromhex(v["audition"]["attr_data_hex"])
+        self.assertEqual(ALM.parse_audition(audition),
+                         (v["audition"]["bell_type"], v["audition"]["bell_index"],
+                          v["audition"]["cluster"]))
+        self.assertEqual(ALM.audition_attr(v["audition"]["bell_type"],
+                                           v["audition"]["bell_index"],
+                                           v["audition"]["cluster"]).data.hex(),
+                         v["audition"]["attr_data_hex"])
+
+        bell = ALM.BellArg.decode(bytes.fromhex(v["bell_arg"]["record_hex"]))
+        for field in ("index", "count", "interval", "duration", "can_set_interval"):
+            self.assertEqual(getattr(bell, field), v["bell_arg"][field], field)
+        self.assertEqual(bell.encode().hex(), v["bell_arg"]["record_hex"])
+        self.assertEqual(ALM.decode_bell_args(bytes.fromhex(v["bell_args"]["payload_hex"])),
+                         [bell])
+        self.assertEqual(ALM.read_bell_args_payload(bell.index).hex(),
+                         v["bell_args"]["read_payload_hex"])
+        self.assertEqual(ALM.set_bell_args_payload(bell).hex(),
+                         v["bell_args"]["set_payload_hex"])
+        for code, name in v["repeat_mode_hints"].items():
+            self.assertEqual(ALM.REPEAT_MODE_HINTS[int(code)], name)
 
     def test_rfcomm_l2cap_vectors(self) -> None:
         rf = self.data["rfcomm_l2cap"]

@@ -151,3 +151,6 @@ C.FileTransferStart(path="/a.mp3", size=1024).encode()
 * `spec/jieli_commands.json` + `spec/COMMANDS.md` — generated catalog of all 46
   command classes / 70 opcodes with fields and inferred wire order
   (`spec/tools/extract_commands.py`).
+
+* `openrcsp_sdk/alarm.py` — RTC alarms: alarm-list payloads (legacy + bell
+  version), delete/stop, audition, and the `0x25` bell-argument records.

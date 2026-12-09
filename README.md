@@ -114,15 +114,19 @@ R.chip_flag_from_project_code('jl_sdk_ac697_publish')   # 4 (AC697x)
 Regenerate from decompiled vendor sources with `spec/tools/gen_reference.py`
 (provenance and artifact versions are recorded in `VENDOR_SOURCES`).
 
-### Firmware update (OTA)
+### Firmware update (OTA) — protocol model, **writing blocked by default**
 
-`openrcsp_sdk/ota.py` implements the device-driven `0xE1–0xE8` update flow
-(pulled blocks, file-flag inquire, status polling, reboot) with vendor error
-mapping, plus `OtaStateMachine` — a transport-agnostic driver you feed frames:
+`openrcsp_sdk/ota.py` implements the device-driven `0xE1–0xE8` flow (pulled
+blocks, file-flag inquire, status polling, reboot) with vendor error mapping,
+plus `OtaStateMachine`. **Firmware writing is disabled**: the machine performs
+only the read-only inquiries (`0xE1`/`0xE2`) and refuses at `EnterUpdateMode`
+unless a caller passes `allow_write=True` *and* the consent token *and* an image
+provenance — see PROTOCOL.md §25 for the four missing pieces (no vendor image,
+no reconnect state machine, native CRC16, no recovery flow).
 
 ```python
 from openrcsp_sdk import ota
-sm = ota.OtaStateMachine(ota.UpdateFile(path="/path/firmware.bin"))
+sm = ota.OtaStateMachine(ota.UpdateFile(path="/path/firmware.bin"))  # read-only
 ```
 
 Golden vectors (`spec/test_vectors.json → ota`) cover every payload format and a

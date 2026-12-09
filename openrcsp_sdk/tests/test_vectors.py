@@ -189,7 +189,8 @@ class GoldenVectorTests(unittest.TestCase):
 
         # replay the recorded flow through the state machine
         fw = bytes.fromhex(v["flow"]["firmware_hex"])
-        sm = OTA.OtaStateMachine(OTA.UpdateFile(fw))
+        # protocol replay (no device): the write path needs the explicit opt-in
+        sm = OTA.OtaStateMachine(OTA.UpdateFile(fw), allow_write=True)
         steps = list(v["flow"]["steps"])
         guard = 0
         while steps:

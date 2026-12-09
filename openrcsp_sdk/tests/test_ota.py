@@ -148,7 +148,7 @@ class FullUpdateTests(unittest.TestCase):
     def run_update(self, *, e2_code: int = 0, e6_code: int = 0,
                    block: int = 256) -> tuple[ota.OtaStateMachine, FakeDevice]:
         fw = ota.UpdateFile(FIRMWARE)
-        sm = ota.OtaStateMachine(fw)
+        sm = ota.OtaStateMachine(fw, allow_write=True)
         dev = FakeDevice(FIRMWARE, block=block)
         sn = 1
         pending: list[Frame] = [device_frame(
@@ -226,7 +226,7 @@ class FullUpdateTests(unittest.TestCase):
         self.assertIn("SUB_ERR_UPGRADE_UNKNOWN", sm.progress.last_error or "")
 
     def test_block_read_past_end_fails_cleanly(self) -> None:
-        sm = ota.OtaStateMachine(ota.UpdateFile(FIRMWARE[:32]))
+        sm = ota.OtaStateMachine(ota.UpdateFile(FIRMWARE[:32]), allow_write=True)
         bad = device_frame(CMD_OTA_FW_BLOCK, struct.pack(">IH", 30, 8))
         reply = sm.on_device_request(bad)
         self.assertIsNotNone(reply)
@@ -234,7 +234,7 @@ class FullUpdateTests(unittest.TestCase):
         self.assertTrue(sm.failed)
 
     def test_content_size_notification_sets_total(self) -> None:
-        sm = ota.OtaStateMachine(ota.UpdateFile(FIRMWARE))
+        sm = ota.OtaStateMachine(ota.UpdateFile(FIRMWARE), allow_write=True)
         sm.on_device_request(device_frame(CMD_OTA_CONTENT_SIZE,
                                           struct.pack(">II", 4096, 1024)))
         self.assertEqual(sm.progress.total, 4096)
@@ -242,11 +242,59 @@ class FullUpdateTests(unittest.TestCase):
         self.assertEqual(sm.progress.percent, 25)
 
     def test_command_error_status_fails(self) -> None:
-        sm = ota.OtaStateMachine(ota.UpdateFile(FIRMWARE))
+        sm = ota.OtaStateMachine(ota.UpdateFile(FIRMWARE), allow_write=True)
         sm.next_request()                     # E1
         sm.on_response(response(CMD_OTA_GET_FILE_OFFSET, b"", status=0x03))
         self.assertTrue(sm.failed)
         self.assertIn("0x03", sm.progress.last_error or "")
+
+
+class WriteGateTests(unittest.TestCase):
+    """Firmware writing must be impossible without explicit, informed opt-in."""
+
+    def test_default_refuses_at_enter_update_mode(self) -> None:
+        sm = ota.OtaStateMachine(ota.UpdateFile(FIRMWARE))
+        self.assertFalse(sm.allow_write)
+        self.assertEqual(ota.FLASHING_SUPPORTED, False)
+
+        request = sm.next_request()
+        self.assertEqual((request.name, request.opcode), ("GetFileOffset", CMD_OTA_GET_FILE_OFFSET))
+        sm.on_response(response(CMD_OTA_GET_FILE_OFFSET,
+                                struct.pack(">IH", FLAG_OFFSET, FLAG_LEN)))
+        request = sm.next_request()
+        self.assertEqual(request.name, "InquireUpdate")
+        sm.on_response(response(CMD_OTA_INQUIRE, b"\x00"))
+        # device said "updatable", but the machine must refuse to enter update mode
+        self.assertIsNone(sm.next_request())
+        self.assertTrue(sm.failed)
+        self.assertIn("firmware writing is disabled", sm.progress.last_error or "")
+        self.assertNotEqual(sm.progress.phase, ota.OtaPhase.TRANSFER)
+
+    def test_assert_flash_allowed_requires_everything(self) -> None:
+        with self.assertRaises(ota.FirmwareWriteRefused):
+            ota.assert_flash_allowed(allow_write=False)
+        with self.assertRaises(ota.FirmwareWriteRefused):
+            ota.assert_flash_allowed(allow_write=True)
+        with self.assertRaises(ota.FirmwareWriteRefused):
+            ota.assert_flash_allowed(allow_write=True,
+                                     consent=ota.FLASH_CONSENT_TOKEN)
+        with self.assertRaises(ota.FirmwareWriteRefused):
+            ota.assert_flash_allowed(allow_write=True, image_source="x.bin")
+        with self.assertRaises(ota.FirmwareWriteRefused):
+            ota.assert_flash_allowed(allow_write=True, consent="yes", image_source="x.bin")
+        ota.assert_flash_allowed(allow_write=True,
+                                 consent=ota.FLASH_CONSENT_TOKEN,
+                                 image_source="hoco-eq34-1.2.3.bin")   # no raise
+
+    def test_opt_in_machine_can_enter_update_mode(self) -> None:
+        sm = ota.OtaStateMachine(ota.UpdateFile(FIRMWARE), allow_write=True)
+        sm.next_request()
+        sm.on_response(response(CMD_OTA_GET_FILE_OFFSET,
+                                struct.pack(">IH", FLAG_OFFSET, FLAG_LEN)))
+        sm.next_request()
+        sm.on_response(response(CMD_OTA_INQUIRE, b"\x00"))
+        request = sm.next_request()
+        self.assertEqual(request.opcode, CMD_OTA_ENTER_UPDATE_MODE)
 
 
 if __name__ == "__main__":

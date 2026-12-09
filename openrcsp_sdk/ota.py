@@ -61,6 +61,42 @@ BLOCK_REQUEST_LEN = 6
 REBOOT_MODE_REBOOT = 0
 REBOOT_MODE_POWER_OFF = 1
 
+#: Firmware writing is **disabled by default** in this library. See
+#: PROTOCOL.md §25: there is no vendor image for the HOCO EQ34 Plus ANC, the
+#: vendor's reboot-into-update-mode reconnect path is not implemented, the block
+#: CRC16 is native code we have not reproduced, and no recovery flow exists.
+#: Only enable this for a device you are prepared to lose.
+FLASHING_SUPPORTED = False
+
+#: exact phrase a caller must pass to acknowledge the risk
+FLASH_CONSENT_TOKEN = "I accept that this may brick the device"
+
+
+class FirmwareWriteRefused(RuntimeError):
+    """Raised when a firmware write is attempted without explicit authorisation."""
+
+
+def assert_flash_allowed(*, allow_write: bool, consent: str = "",
+                         image_source: str = "") -> None:
+    """Gate every firmware-write path.
+
+    Requires all of: ``allow_write=True``, the :data:`FLASH_CONSENT_TOKEN`
+    phrase, and a non-empty provenance string for the image.  This is a policy
+    gate, not a safety guarantee — a wrong image still bricks the device.
+    """
+    if not allow_write:
+        raise FirmwareWriteRefused(
+            "firmware writing is disabled (allow_write=False). "
+            "The OpenRCSP SDK has no verified flashing support - see PROTOCOL.md §25.")
+    if consent != FLASH_CONSENT_TOKEN:
+        raise FirmwareWriteRefused(
+            f"explicit consent required: pass consent={FLASH_CONSENT_TOKEN!r}")
+    if not image_source.strip():
+        raise FirmwareWriteRefused(
+            "image provenance is required (where did this firmware file come from, "
+            "and for which model/version?)")
+
+
 #: E2 ("can I update?") response codes → vendor sub-error names
 OTA_INQUIRE_ERRORS = {
     1: "SUB_ERR_DEVICE_LOW_VOLTAGE",
@@ -291,9 +327,12 @@ class OtaStateMachine:
         sm.progress.phase is OtaPhase.DONE
     """
 
-    def __init__(self, firmware: UpdateFile, *, reboot: bool = True) -> None:
+    def __init__(self, firmware: UpdateFile, *, reboot: bool = True,
+                 allow_write: bool = False) -> None:
         self.firmware = firmware
         self.reboot = reboot
+        #: writes stay blocked unless the caller explicitly opts in (PROTOCOL.md §25)
+        self.allow_write = allow_write
         self.progress = OtaProgress(total=firmware.size)
         self._pending: Optional[OtaRequest] = None
 
@@ -313,6 +352,11 @@ class OtaStateMachine:
                                       self.progress.flag.length)  # type: ignore[union-attr]
             return OtaRequest(CMD_OTA_INQUIRE, encode_inquire(flag), "InquireUpdate")
         if phase is OtaPhase.ENTER:
+            if not self.allow_write:
+                self._fail(
+                    "firmware writing is disabled (allow_write=False): refused at "
+                    "EnterUpdateMode, nothing was written - see PROTOCOL.md §25")
+                return None
             return OtaRequest(CMD_OTA_ENTER_UPDATE_MODE, b"", "EnterUpdateMode")
         if phase is OtaPhase.QUERY:
             return OtaRequest(CMD_OTA_FW_STATUS, b"", "QueryUpdateStatus")

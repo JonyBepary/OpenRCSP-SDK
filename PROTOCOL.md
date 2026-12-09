@@ -1586,3 +1586,59 @@ O.DeviceExtend(op=O.EXTEND_FILE_TRANSFER, dev_handle=7, has_crc16=True).encode()
 Still unverified in this area: the flash file system (`0x1A`, ``flash*``
 selectors), the ``cmdBigFileSendPackageId:Data:`` data-transfer params, and the
 remaining `0x27` op payloads.
+
+---
+
+## 25. Firmware flashing: **blocked by default** (policy)
+
+`openrcsp_sdk/ota.py` models the vendor OTA protocol, but **writing is refused**
+unless the caller opts in three times over:
+
+```python
+FLASHING_SUPPORTED = False
+FLASH_CONSENT_TOKEN = "I accept that this may brick the device"
+
+ota.assert_flash_allowed(                # raises FirmwareWriteRefused otherwise
+    allow_write=True,
+    consent=ota.FLASH_CONSENT_TOKEN,
+    image_source="hoco-eq34-1.2.3.bin",  # where the image came from
+)
+sm = ota.OtaStateMachine(firmware, allow_write=True)
+```
+
+Without `allow_write=True` the state machine performs the two **read-only**
+inquiries (`0xE1` file-flag offset/len, `0xE2` "can this device update?") and
+then stops at `EnterUpdateMode` with:
+
+```
+firmware writing is disabled (allow_write=False): refused at EnterUpdateMode,
+nothing was written - see PROTOCOL.md §25
+```
+
+### 25.1 Why it is blocked
+
+| Missing piece | Consequence |
+|---|---|
+| **No vendor firmware image** for the HOCO EQ34 Plus ANC | nothing legitimate to flash; a wrong image is the main brick cause |
+| **Reboot-into-update-mode reconnect** (`isWaitingForUpdate`, `ADV_REQUEST_OP_RECONNECT_DEVICE = 3`, `ReconnectParam`, `SUB_ERR_RECONNECT_TIMEOUT`) is *not* implemented | after `0xE3` the device reboots and drops the link; the pull loop would stall forever |
+| **Block CRC16 is native** (`CryptoUtil.CRC16` → `libjl_bluetooth.so`) | images cannot be pre-validated locally |
+| **No recovery flow** (mask-ROM / bootloader repair) | an interrupted write has no documented way back |
+
+A stall **before** any block is written is normally recoverable; a stall
+**between** blocks, with a partially written image, is the brick scenario.
+
+### 25.2 If a future device *is* expendable
+
+Order of work before enabling writes for real hardware:
+
+1. obtain the **official** update file for that exact model and record its
+   version/size/source;
+2. implement the reconnect/`isWaitingForUpdate` state machine (§16 currently
+   assumes one continuous session);
+3. reproduce the vendor CRC16 and verify it against a known image;
+4. add a resume-or-abort path (`0xE4 ExitUpdateMode`) that logs the exact
+   written offsets;
+5. only then pass `allow_write=True` — and keep the consent token in the loop.
+
+Nothing in the SDK, the daemon, the GUI or the CLI sends `0xE3` on its own, and
+there is no "flash firmware" command anywhere.

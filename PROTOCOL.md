@@ -858,6 +858,9 @@ Write ack:   FE DC BA 00 FF 00 02 00 <sn> EF
 DSP push:    FE DC BA 80 FF <len> <dev_sn> <cmd_id> <plen> <params...> EF
 ```
 
+`QcyJlNewDialect` (`openrcsp_sdk/qcy_jl_new.py`) implements `RcspDialect` and
+auto-registers via `@register_dialect` so `select_dialect()` chooses it automatically.
+
 ### 14.2 Verified item map (`QCY MeloBuds N20 Pro`, PID `0x8079`)
 
 | Item | Meaning | Payload / notes |

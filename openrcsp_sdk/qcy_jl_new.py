@@ -13,10 +13,21 @@ QCY item TLV records ``[item_id, param_len, params...]``.
 from __future__ import annotations
 
 import dataclasses
+import re
 import struct
-from typing import Dict, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
-from .protocol import CMD_CUSTOM, encode_command
+from . import eq as eqmod
+from . import state as statemod
+from .dialect import DialectCapabilities, RcspDialect, RcspRequest, register_dialect
+from .protocol import (
+    CMD_CUSTOM,
+    CMD_GET_ADV_INFO,
+    CMD_NOTIFY_ADV_INFO,
+    LTV_VID_AND_PID,
+    Frame,
+    encode_command,
+)
 
 QCY_VID = 0x521C
 
@@ -183,7 +194,7 @@ class QcyAncSetting:
         else:
             anc_mode = 0
             anc_level = 0
-            anc_max = 0
+            anc_max = 2
         return {"AncMode": anc_mode, "AncLevel": anc_level, "AncMax": anc_max}
 
 
@@ -374,11 +385,9 @@ QCY_N20_PRO_PRESETS: Dict[str, QcyEqV2] = {
 
 def decode_battery(data: bytes) -> Dict[str, object]:
     """Decode QCY item 0x2F [L, R, Case] into DeviceState-compatible battery fields."""
-    from .state import _battery_changes_from_triple
-
     if len(data) < 3:
         raise ValueError(f"QCY battery requires 3 bytes, got {len(data)}")
-    return _battery_changes_from_triple(data[:3])
+    return statemod._battery_changes_from_triple(data[:3])
 
 
 def decode_firmware(data: bytes) -> str:
@@ -435,6 +444,12 @@ def decode_tone_volume(data: bytes) -> Tuple[int, int]:
     return vol, max_vol
 
 
+def encode_tone_volume(vol: int, max_vol: int = 8) -> bytes:
+    """Encode 1-byte QCY item 0x1D prompt tone volume, clamped to [0, max_vol]."""
+    ceiling = max(0, int(max_vol))
+    return bytes([max(0, min(ceiling, int(vol)))])
+
+
 def encode_auto_off(minutes: int) -> bytes:
     m = int(minutes)
     if m < 0:
@@ -448,3 +463,195 @@ def decode_auto_off(data: bytes) -> int:
         raise ValueError(f"Auto-off requires 2+ bytes, got {len(data)}")
     mins = struct.unpack("<H", data[:2])[0]
     return 0 if mins == 0xFFFF else mins
+
+
+_PRESET_TO_QCY_NAME: Dict[int, str] = {
+    0: "default",
+    1: "classic",
+    2: "pop",
+    3: "rock",
+    10: "spatial",
+    13: "game",
+}
+_QCY_EQ_ID_TO_PRESET: Dict[int, int] = {
+    1: 0,
+    6: 1,
+    2: 2,
+    4: 3,
+    EQ_CUSTOM_ID: 9,
+}
+_MODALIAS_VID_PID_RE = re.compile(r"v([0-9a-fA-F]{4})p([0-9a-fA-F]{4})")
+
+
+@register_dialect
+class QcyJlNewDialect(RcspDialect):
+    """QCY JL_NEW (0xFF CMD_CUSTOM tunnel) dialect for VID 0x521C / PID (x & 0x80F0) == 0x8070."""
+
+    name = "qcy-jl-new"
+    capabilities = DialectCapabilities(
+        requires_rcsp_auth=False,
+        rfcomm_channel=1,
+        eq_bands=len(EQ_CUSTOM_FREQS),
+        anc_scenes=tuple(ANC_SCENES.keys()),
+        has_ldac=True,
+        has_multipoint=True,
+    )
+
+    def __init__(self) -> None:
+        self._last_anc_scene: int = ANC_SCENES["indoor"]
+        self._last_anc_strength: int = 2
+        self._tone_vol_max: int = 8
+
+    @classmethod
+    def matches(cls, target_info: Mapping[int, bytes], modalias: str = "") -> bool:
+        if LTV_VID_AND_PID in target_info:
+            raw = target_info[LTV_VID_AND_PID]
+            if len(raw) < 4:
+                return False
+            vid, pid = parse_vid_pid(raw)
+            return vid == QCY_VID and is_qcy_jl_new_pid(pid)
+        if modalias:
+            m = _MODALIAS_VID_PID_RE.search(modalias)
+            if m:
+                vid = int(m.group(1), 16)
+                pid = int(m.group(2), 16)
+                return vid == QCY_VID and is_qcy_jl_new_pid(pid)
+        return False
+
+    def build_refresh_requests(self, state: statemod.DeviceState) -> List[RcspRequest]:
+        return [
+            RcspRequest(CMD_CUSTOM, encode_read_payload(QCY_CMD_BATTERY), timeout=2.0),
+            RcspRequest(CMD_CUSTOM, encode_read_payload(QCY_CMD_ANC), timeout=2.0),
+            RcspRequest(CMD_CUSTOM, encode_read_payload(QCY_CMD_EQ_V2), timeout=2.0),
+            RcspRequest(CMD_CUSTOM, encode_read_payload(QCY_CMD_TONE_VOLUME), timeout=2.0),
+        ]
+
+    def build_ensure_anc_requests(self, state: statemod.DeviceState) -> List[RcspRequest]:
+        if state.anc_max > 0:
+            return []
+        return [RcspRequest(CMD_CUSTOM, encode_read_payload(QCY_CMD_ANC), timeout=2.0)]
+
+    def _decode_custom_item(self, payload: bytes) -> Dict[str, object]:
+        if len(payload) < 2:
+            return {}
+        try:
+            cmd_id, params = decode_item(payload)
+            if cmd_id == QCY_CMD_BATTERY:
+                return decode_battery(params)
+            if cmd_id == QCY_CMD_ANC:
+                anc = QcyAncSetting.decode(params)
+                if anc.mode == ANC_MODE_ANC:
+                    self._last_anc_scene = anc.scene
+                    if anc.scene_name in ANC_SCENES_WITH_STRENGTH:
+                        self._last_anc_strength = max(0, min(2, anc.strength))
+                return anc.to_state_changes()
+            if cmd_id == QCY_CMD_EQ_V2:
+                eq_v2 = QcyEqV2.decode(params)
+                preset = _QCY_EQ_ID_TO_PRESET.get(eq_v2.eq_id, 9)
+                return {
+                    "EqPreset": preset,
+                    "EqGains": [int(round(b.gain_db)) for b in eq_v2.bands],
+                    "EqFreqs": [int(b.freq) for b in eq_v2.bands],
+                }
+            if cmd_id == QCY_CMD_TONE_VOLUME:
+                vol, max_vol = decode_tone_volume(params)
+                self._tone_vol_max = max_vol
+                return {"Volume": int(vol)}
+        except ValueError:
+            return {}
+        return {}
+
+    def decode_response(
+        self, opcode: int, payload: bytes, state: statemod.DeviceState
+    ) -> Dict[str, object]:
+        if opcode == CMD_CUSTOM:
+            return self._decode_custom_item(payload)
+        if opcode == CMD_GET_ADV_INFO and payload:
+            return statemod.parse_adv_info(payload)
+        return {}
+
+    def decode_push(
+        self, frame: Frame, state: statemod.DeviceState
+    ) -> Dict[str, object]:
+        if frame.opcode == CMD_CUSTOM:
+            return self._decode_custom_item(frame.payload)
+        if frame.opcode == CMD_NOTIFY_ADV_INFO:
+            return statemod.parse_adv_push(frame.payload)
+        return {}
+
+    def build_set_anc(
+        self, mode: int, level: Optional[int], state: statemod.DeviceState
+    ) -> List[RcspRequest]:
+        m = int(mode)
+        if m == 0:
+            setting = QcyAncSetting(mode=ANC_MODE_OFF, scene=0x00, strength=0x00)
+        elif m == 2:
+            lvl = 4 if level is None else max(0, min(7, int(level)))
+            setting = QcyAncSetting(mode=ANC_MODE_TRANSPARENCY, scene=0x01, strength=lvl)
+        elif m == 1:
+            scene = self._last_anc_scene if self._last_anc_scene in ANC_SCENE_NAMES else ANC_SCENES["indoor"]
+            scene_name = ANC_SCENE_NAMES[scene]
+            if level is None:
+                if scene_name in ANC_SCENES_WITH_STRENGTH:
+                    strength = (
+                        max(0, min(2, int(state.anc_level)))
+                        if state.anc_mode == 1
+                        else self._last_anc_strength
+                    )
+                else:
+                    strength = 0
+            else:
+                strength = max(0, min(2, int(level)))
+                if scene_name not in ANC_SCENES_WITH_STRENGTH and strength > 0:
+                    scene = ANC_SCENES["indoor"]
+                    scene_name = "indoor"
+                if scene_name in ANC_SCENES_WITH_STRENGTH:
+                    self._last_anc_strength = strength
+            setting = QcyAncSetting(mode=ANC_MODE_ANC, scene=scene, strength=strength)
+        else:
+            raise ValueError(f"Unknown ANC mode {mode!r}; expected 0=off, 1=anc, 2=transparency")
+        return [
+            RcspRequest(
+                CMD_CUSTOM,
+                encode_write_payload(QCY_CMD_ANC, setting.encode()),
+                timeout=2.5,
+            )
+        ]
+
+    def build_set_eq_preset(
+        self, preset: int, state: statemod.DeviceState
+    ) -> List[RcspRequest]:
+        p = int(preset)
+        if p in _PRESET_TO_QCY_NAME:
+            eq_v2 = QCY_N20_PRO_PRESETS[_PRESET_TO_QCY_NAME[p]]
+        elif p == 9:
+            gains = (
+                list(state.eq_gains)
+                if len(state.eq_gains) == len(EQ_CUSTOM_FREQS)
+                else [0] * len(EQ_CUSTOM_FREQS)
+            )
+            eq_v2 = QcyEqV2.custom(gains)
+        elif p in eqmod.PRESETS:
+            eq_v2 = QcyEqV2.custom(eqmod.preset_gains(p))
+        else:
+            raise KeyError(f"Unknown EQ preset {p}")
+        return [RcspRequest(CMD_CUSTOM, encode_write_payload(QCY_CMD_EQ_V2, eq_v2.encode()))]
+
+    def build_set_eq_gains(
+        self, gains: Sequence[int], state: statemod.DeviceState
+    ) -> List[RcspRequest]:
+        eq_v2 = QcyEqV2.custom([float(g) for g in gains])
+        return [RcspRequest(CMD_CUSTOM, encode_write_payload(QCY_CMD_EQ_V2, eq_v2.encode()))]
+
+    def build_set_volume(
+        self, volume: int, state: statemod.DeviceState
+    ) -> List[RcspRequest]:
+        return [
+            RcspRequest(
+                CMD_CUSTOM,
+                encode_write_payload(
+                    QCY_CMD_TONE_VOLUME,
+                    encode_tone_volume(volume, max_vol=self._tone_vol_max),
+                ),
+            )
+        ]

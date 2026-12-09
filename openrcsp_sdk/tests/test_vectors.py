@@ -6,6 +6,7 @@ import json
 import unittest
 from pathlib import Path
 
+from openrcsp_sdk import dialect as D
 from openrcsp_sdk import jieli_auth as A
 from openrcsp_sdk import protocol as P
 from openrcsp_sdk import qcy_jl_new as Q
@@ -138,6 +139,29 @@ class GoldenVectorTests(unittest.TestCase):
         self.assertEqual(
             Q.decode_firmware(bytes.fromhex(q["firmware"]["hex"])),
             q["firmware"]["expected"],
+        )
+
+        tv = q["tone_volume"]
+        self.assertEqual(Q.decode_tone_volume(bytes.fromhex(tv["hex"])), (tv["volume"], tv["max_volume"]))
+        self.assertEqual(
+            Q.encode_tone_volume(tv["volume"], max_vol=tv["max_volume"]).hex(),
+            tv["write_hex"],
+        )
+
+        selected = D.select_dialect({P.LTV_VID_AND_PID: bytes.fromhex(vp["hex"])})
+        self.assertIsInstance(selected, Q.QcyJlNewDialect)
+        st = S.DeviceState()
+        self.assertEqual(
+            selected.decode_push(push_frame, st),
+            {"AncMode": 1, "AncLevel": 2, "AncMax": 2},
+        )
+        self.assertEqual(
+            selected.decode_response(
+                P.CMD_CUSTOM,
+                b"\x2f\x03" + bytes.fromhex(q["battery"]["hex"]),
+                st,
+            ),
+            q["battery"]["expected"],
         )
 
 

@@ -425,6 +425,12 @@
     "firmware": {
       "hex": "02020b",
       "expected": "2.2.11"
+    },
+    "tone_volume": {
+      "hex": "0508",
+      "volume": 5,
+      "max_volume": 8,
+      "write_hex": "05"
     }
   }
 }

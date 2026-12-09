@@ -29,6 +29,12 @@ class DeviceState:
     device_name: str = "HOCO EQ34 Plus ANC"
     battery: int = 0
     charging: bool = False
+    left_battery: int = 0
+    left_charging: bool = False
+    right_battery: int = 0
+    right_charging: bool = False
+    case_battery: int = 0
+    case_charging: bool = False
     anc_mode: int = 0
     anc_level: int = 0
     anc_max: int = 0
@@ -43,6 +49,12 @@ class DeviceState:
             "DeviceName": self.device_name,
             "Battery": self.battery,
             "Charging": self.charging,
+            "LeftBattery": self.left_battery,
+            "LeftCharging": self.left_charging,
+            "RightBattery": self.right_battery,
+            "RightCharging": self.right_charging,
+            "CaseBattery": self.case_battery,
+            "CaseCharging": self.case_charging,
             "AncMode": self.anc_mode,
             "AncLevel": self.anc_level,
             "AncMax": self.anc_max,
@@ -62,17 +74,41 @@ def is_charging(byte: int) -> bool:
     return bool(byte & 0x80)
 
 
-def parse_adv_push(payload: bytes) -> Dict[str, object]:
-    """Decode a `0xC2 NotifyAdvInfo` payload into state changes.
-
-    The payload is an LTV stream (`[len][type][data…]`, len counts the type
-    byte).  ADV type 0 is the battery entry.  Older/other layouts simply end
-    with the battery byte, so fall back to the last byte.
-    """
+def _battery_changes_from_triple(data: bytes) -> Dict[str, object]:
+    """Decode 1..3 battery bytes ([left, right, case]) into state changes."""
     changes: Dict[str, object] = {}
-    if not payload:
+    if not data:
         return changes
 
+    l_pct = clamp_battery(data[0])
+    l_chg = is_charging(data[0])
+    changes["LeftBattery"] = l_pct
+    changes["LeftCharging"] = l_chg
+
+    active = [p for p in (l_pct,) if p > 0]
+    chg = l_chg
+
+    if len(data) >= 2:
+        r_pct = clamp_battery(data[1])
+        r_chg = is_charging(data[1])
+        changes["RightBattery"] = r_pct
+        changes["RightCharging"] = r_chg
+        if r_pct > 0:
+            active.append(r_pct)
+        chg = chg or r_chg
+
+    if len(data) >= 3:
+        changes["CaseBattery"] = clamp_battery(data[2])
+        changes["CaseCharging"] = is_charging(data[2])
+
+    changes["Battery"] = min(active) if active else l_pct
+    changes["Charging"] = chg
+    return changes
+
+
+def parse_adv_info(payload: bytes) -> Dict[str, object]:
+    """Decode a `0xC1 GetADVInfo` LTV stream (`[len][type][data...]`)."""
+    changes: Dict[str, object] = {}
     i = 0
     while i + 2 <= len(payload):
         length = payload[i]
@@ -81,11 +117,25 @@ def parse_adv_push(payload: bytes) -> Dict[str, object]:
         atype = payload[i + 1]
         data = payload[i + 2 : i + 1 + length]
         if atype == ADV_TYPE_BATTERY and data:
-            changes["Battery"] = clamp_battery(data[0])
-            changes["Charging"] = is_charging(data[0])
+            changes.update(_battery_changes_from_triple(data))
             break
         i += 1 + length
+    return changes
 
+
+def parse_adv_push(payload: bytes) -> Dict[str, object]:
+    """Decode a `0xC2 NotifyAdvInfo` payload into state changes.
+
+    Supports both the fixed JieLi VID block (`05 D6 ... [mac 6B] [ver] L R C seq`)
+    and LTV (`[len][type][data...]`) frames.
+    """
+    if not payload:
+        return {}
+
+    if len(payload) >= 17 and payload[:2] == b"\x05\xd6":
+        return _battery_changes_from_triple(payload[14:17])
+
+    changes = parse_adv_info(payload)
     if "Battery" not in changes:
         last = payload[-1]
         changes["Battery"] = clamp_battery(last)

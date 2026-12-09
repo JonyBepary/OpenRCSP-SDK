@@ -309,6 +309,8 @@
       "name": "battery_69_discharging",
       "hex": "020045",
       "expected": {
+        "LeftBattery": 69,
+        "LeftCharging": false,
         "Battery": 69,
         "Charging": false
       }
@@ -317,8 +319,54 @@
       "name": "battery_83_charging",
       "hex": "0200d3",
       "expected": {
+        "LeftBattery": 83,
+        "LeftCharging": true,
         "Battery": 83,
         "Charging": true
+      }
+    },
+    {
+      "name": "c2_fixed_vid_lr_case",
+      "hex": "05d680c0e00d2200112233445502605e0065",
+      "expected": {
+        "LeftBattery": 96,
+        "LeftCharging": false,
+        "RightBattery": 94,
+        "RightCharging": false,
+        "CaseBattery": 0,
+        "CaseCharging": false,
+        "Battery": 94,
+        "Charging": false
+      }
+    },
+    {
+      "name": "c2_fixed_vid_charging_bits",
+      "hex": "05d680c0e00d2200112233445502d5dcba65",
+      "expected": {
+        "LeftBattery": 85,
+        "LeftCharging": true,
+        "RightBattery": 92,
+        "RightCharging": true,
+        "CaseBattery": 58,
+        "CaseCharging": true,
+        "Battery": 85,
+        "Charging": true
+      }
+    }
+  ],
+  "adv_info": [
+    {
+      "name": "c1_get_adv_info_lr_case",
+      "hex": "0400605e000501484f434f",
+      "expected": {
+        "LeftBattery": 96,
+        "LeftCharging": false,
+        "RightBattery": 94,
+        "RightCharging": false,
+        "CaseBattery": 0,
+        "CaseCharging": false,
+        "Battery": 94,
+        "Charging": false
       }
     }
   ],

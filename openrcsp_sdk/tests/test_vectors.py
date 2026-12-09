@@ -83,6 +83,9 @@ class GoldenVectorTests(unittest.TestCase):
         for vec in self.data["adv_pushes"]:
             with self.subTest(name=vec["name"]):
                 self.assertEqual(S.parse_adv_push(bytes.fromhex(vec["hex"])), vec["expected"])
+        for vec in self.data.get("adv_info", []):
+            with self.subTest(name=vec["name"]):
+                self.assertEqual(S.parse_adv_info(bytes.fromhex(vec["hex"])), vec["expected"])
 
     def test_rfcomm_l2cap_vectors(self) -> None:
         rf = self.data["rfcomm_l2cap"]

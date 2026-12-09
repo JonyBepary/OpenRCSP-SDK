@@ -19,11 +19,43 @@ class StateTests(unittest.TestCase):
 
     def test_parse_adv_push_ltv_and_fallback(self) -> None:
         self.assertEqual(S.parse_adv_push(b""), {})
-        self.assertEqual(S.parse_adv_push(b"\x02\x00\xc5"), {"Battery": 69, "Charging": True})
+        self.assertEqual(
+            S.parse_adv_push(b"\x02\x00\xc5"),
+            {"LeftBattery": 69, "LeftCharging": True, "Battery": 69, "Charging": True},
+        )
+        # Fixed 05 D6 VID block parses L/R/Case at offsets 14..16 (never trailing 0x65)
+        self.assertEqual(
+            S.parse_adv_push(bytes.fromhex("05d680c0e00d2200112233445502605e0065")),
+            {
+                "LeftBattery": 96,
+                "LeftCharging": False,
+                "RightBattery": 94,
+                "RightCharging": False,
+                "CaseBattery": 0,
+                "CaseCharging": False,
+                "Battery": 94,
+                "Charging": False,
+            },
+        )
         # Fallback to last byte when no type-0 LTV matches
         self.assertEqual(S.parse_adv_push(b"\x02\x01\x01\x32"), {"Battery": 50, "Charging": False})
         # Truncated LTV length still falls back safely
         self.assertEqual(S.parse_adv_push(b"\x10\x00\x20"), {"Battery": 32, "Charging": False})
+
+    def test_parse_adv_info_ltv_triple(self) -> None:
+        self.assertEqual(
+            S.parse_adv_info(bytes.fromhex("0400d55ed00501484f434f")),
+            {
+                "LeftBattery": 85,
+                "LeftCharging": True,
+                "RightBattery": 94,
+                "RightCharging": False,
+                "CaseBattery": 80,
+                "CaseCharging": True,
+                "Battery": 85,
+                "Charging": True,
+            },
+        )
 
     def test_clamp_anc_level_and_build_voice_mode(self) -> None:
         self.assertEqual(S.clamp_anc_level(500, 0), 0)

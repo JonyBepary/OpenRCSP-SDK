@@ -308,6 +308,101 @@
    "9": "green-mood"
   }
  },
+ "filetransfer": {
+  "data_transfer": {
+   "cancel_hex": "02",
+   "ops": {
+    "0": "params",
+    "1": "data",
+    "2": "cancel"
+   }
+  },
+  "delete_dev_file": {
+   "cluster": 168496141,
+   "dev_handle": 1,
+   "last": true,
+   "payload_hex": "0100000001020a0b0c0d",
+   "type": 2
+  },
+  "large_file_start": {
+   "crc16": 48879,
+   "path": "/music/a.mp3",
+   "payload_hex": "12345678beef2f6d757369632f612e6d7033",
+   "size": 305419896
+  },
+  "notify": {
+   "op": 1,
+   "payload_hex": "01"
+  },
+  "path_data": {
+   "fields": {
+    "dev_handle": 1,
+    "offset": 5,
+    "path": [
+     7,
+     8
+    ],
+    "read_num": 3,
+    "type": 0
+   },
+   "payload_hex": "000300050000000100080000000700000008"
+  },
+  "path_types": {
+   "0": "folder",
+   "1": "file"
+  },
+  "small_file": {
+   "add": {
+    "fields": {
+     "crc16": 43981,
+     "data_hex": "41424344",
+     "file_type": 1,
+     "offset": 0,
+     "size": 4
+    },
+    "payload_hex": "020100000004abcd41424344"
+   },
+   "delete": {
+    "fields": {
+     "file_id": 5,
+     "file_type": 1
+    },
+    "payload_hex": "04010005"
+   },
+   "ops": {
+    "0": "query",
+    "1": "read",
+    "2": "add",
+    "3": "update",
+    "4": "delete"
+   },
+   "query": {
+    "file_type": 2,
+    "payload_hex": "0002"
+   },
+   "read": {
+    "fields": {
+     "file_id": 4660,
+     "file_type": 1,
+     "flag": 1,
+     "offset": 0,
+     "size": 512
+    },
+    "payload_hex": "010112340000020001"
+   },
+   "update": {
+    "fields": {
+     "crc16": 1,
+     "data_hex": "6869",
+     "file_id": 2,
+     "file_type": 1,
+     "offset": 0,
+     "size": 2
+    },
+    "payload_hex": "030100020000000200016869"
+   }
+  }
+ },
  "frames": [
   {
    "frame_hex": "fedcbac003000601ffffffff00ef",

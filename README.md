@@ -154,3 +154,6 @@ C.FileTransferStart(path="/a.mp3", size=1024).encode()
 
 * `openrcsp_sdk/alarm.py` — RTC alarms: alarm-list payloads (legacy + bell
   version), delete/stop, audition, and the `0x25` bell-argument records.
+* `openrcsp_sdk/filetransfer.py` — browse (`PathData`), small-file read/add/
+  update/delete, large-file start, transfer notify, delete-by-cluster and the
+  `0x30` container (cancel pinned, params/data opaque).

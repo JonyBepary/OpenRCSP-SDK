@@ -11,6 +11,7 @@ from openrcsp_sdk import jieli_auth as A
 from openrcsp_sdk import protocol as P
 from openrcsp_sdk import alarm as ALM
 from openrcsp_sdk import commands as CMD
+from openrcsp_sdk import filetransfer as FT
 from openrcsp_sdk import music as MUS
 from openrcsp_sdk import settings as SET
 from openrcsp_sdk import ota as OTA
@@ -342,6 +343,66 @@ class GoldenVectorTests(unittest.TestCase):
                          v["bell_args"]["set_payload_hex"])
         for code, name in v["repeat_mode_hints"].items():
             self.assertEqual(ALM.REPEAT_MODE_HINTS[int(code)], name)
+
+    def test_filetransfer_vectors(self) -> None:
+        """Browse, small/large file, delete and 0x30 payloads."""
+        v = self.data["filetransfer"]
+
+        pd = FT.PathData.decode(bytes.fromhex(v["path_data"]["payload_hex"]))
+        for field, value in v["path_data"]["fields"].items():
+            with self.subTest(field=field):
+                got = getattr(pd, field)
+                self.assertEqual(list(got) if field == "path" else got, value)
+        self.assertEqual(pd.encode().hex(), v["path_data"]["payload_hex"])
+
+        sf = v["small_file"]
+        q = FT.SmallFileRequest.decode(bytes.fromhex(sf["query"]["payload_hex"]))
+        self.assertEqual((q.op, q.file_type), (FT.SMALL_FILE_QUERY, sf["query"]["file_type"]))
+        self.assertEqual(q.encode().hex(), sf["query"]["payload_hex"])
+
+        rd = FT.SmallFileRequest.decode(bytes.fromhex(sf["read"]["payload_hex"]))
+        for field, value in sf["read"]["fields"].items():
+            self.assertEqual(getattr(rd, field), value, field)
+        self.assertEqual(rd.encode().hex(), sf["read"]["payload_hex"])
+
+        for name in ("add", "update"):
+            with self.subTest(op=name):
+                req = FT.SmallFileRequest.decode(bytes.fromhex(sf[name]["payload_hex"]))
+                for field, value in sf[name]["fields"].items():
+                    if field == "data_hex":
+                        self.assertEqual(req.data.hex(), value)
+                    else:
+                        self.assertEqual(getattr(req, field), value, field)
+                self.assertEqual(req.encode().hex(), sf[name]["payload_hex"])
+
+        dl = FT.SmallFileRequest.decode(bytes.fromhex(sf["delete"]["payload_hex"]))
+        for field, value in sf["delete"]["fields"].items():
+            self.assertEqual(getattr(dl, field), value, field)
+        self.assertEqual(dl.encode().hex(), sf["delete"]["payload_hex"])
+        for code, name in sf["ops"].items():
+            self.assertEqual(FT.SMALL_FILE_OPS[int(code)], name)
+
+        lf = FT.LargeFileStart.decode(bytes.fromhex(v["large_file_start"]["payload_hex"]))
+        self.assertEqual((lf.size, lf.crc16, lf.path),
+                         (v["large_file_start"]["size"], v["large_file_start"]["crc16"],
+                          v["large_file_start"]["path"]))
+        self.assertEqual(lf.encode().hex(), v["large_file_start"]["payload_hex"])
+
+        nt = FT.FileTransferNotify.decode(bytes.fromhex(v["notify"]["payload_hex"]))
+        self.assertEqual(nt.op, v["notify"]["op"])
+        self.assertEqual(nt.encode().hex(), v["notify"]["payload_hex"])
+
+        dd = FT.DeleteDevFile.decode(bytes.fromhex(v["delete_dev_file"]["payload_hex"]))
+        for field in ("dev_handle", "cluster", "type", "last"):
+            self.assertEqual(getattr(dd, field), v["delete_dev_file"][field], field)
+        self.assertEqual(dd.encode().hex(), v["delete_dev_file"]["payload_hex"])
+
+        self.assertEqual(FT.DataTransfer.cancel().encode().hex(),
+                         v["data_transfer"]["cancel_hex"])
+        for code, name in v["data_transfer"]["ops"].items():
+            self.assertEqual(FT.DATA_TRANSFER_OPS[int(code)], name)
+        for code, name in v["path_types"].items():
+            self.assertEqual(FT.PATH_TYPES[int(code)], name)
 
     def test_rfcomm_l2cap_vectors(self) -> None:
         rf = self.data["rfcomm_l2cap"]

@@ -1467,3 +1467,68 @@ A.stop_alarm_attr()               # 02
 A.audition_attr(2, 5, 0)          # play bell type 2 / index 5
 A.set_bell_args_payload(A.BellArg(index=3, count=5, interval=2, duration=9))
 ```
+
+---
+
+## 23. File transfer family (browse, small/large files, delete, `0x30`)
+
+`openrcsp_sdk/filetransfer.py`. Layouts verified twice: the Android serializers
+and the iOS selectors that name the fields
+(``cmdBrowseModel:Number:``, ``cmdSmallFileReadType:FileID:Offset:FileSize:Flag:``,
+``cmdSmallFileNewType:Offset:FileSize:Crc16:FileData:``,
+``cmdSmallFileUpdateType:FileID:Offset:FileSize:Crc16:FileData:``,
+``cmdSmallFileDeleteType:FileID:``, ``cmdBigFileStartDataSize:WithHash:``,
+``cmdDeleteFile:IsLast:``).
+
+### 23.1 Browse — `0x0C` (`PathData`)
+
+```
+type u8 | readNum u8 | offset u16 BE | devHandle u32 BE |
+chainLen u16 BE (4·N) | N × u32 BE cluster
+```
+
+`type` 0 = folder, 1 = file; `readNum` 0 disables paging.
+
+### 23.2 Small files — `0x28`
+
+Container: `op u8 | fileType u8 | …`
+
+| op | Name | Payload after `op, fileType` |
+|---|---|---|
+| 0 | query | — |
+| 1 | read | `fileID u16 | offset u16 | fileSize u16 | flag u8` |
+| 2 | add | `offset u16 | fileSize u16 | crc16 u16 | data…` |
+| 3 | update | `fileID u16 | offset u16 | fileSize u16 | crc16 u16 | data…` |
+| 4 | delete | `fileID u16` |
+
+Example (read type 1, id 0x1234, 512 bytes, flag 1): `01 01 1234 0000 0200 01`.
+
+### 23.3 Large files — `0x1B` / `0x18` / `0x1F`
+
+| Opcode | Payload |
+|---|---|
+| `0x1B` StartLargeFileTransfer | `size u32 BE | crc16 u16 BE | path` (UTF-8, no length) |
+| `0x18` NotifyFileTransfer | `op u8` |
+| `0x1F` DelDevFile | `last u8 | devHandle u32 BE | type u8 | cluster u32 BE` |
+
+`0x16`/`0x17` (start/stop transfer) live in `commands.py` and are re-exported
+here as `FileTransferStart` / `FileTransferStop`.
+
+### 23.4 `0x30` DataTransfer
+
+Container: `op u8 | payload…` with `0` = transfer params, `1` = transfer data,
+`2` = cancel. Only the cancel case is fully pinned (empty payload), so
+`DataTransfer` keeps the payload opaque rather than inventing a layout:
+
+```python
+from openrcsp_sdk import filetransfer as F
+F.PathData(type=F.PATH_TYPE_FOLDER, dev_handle=1, path=[7]).encode()
+F.small_file_read(1, 0x1234, 0, 512, 1).encode()
+F.LargeFileStart(path="/music/a.mp3", size=1024, crc16=0).encode()
+F.DataTransfer.cancel().encode()          # b'\x02'
+```
+
+The iOS surface also names the remaining big-file calls
+(``cmdBigFileData:WithFileName:``, ``cmdBigFileSendPackageId:Data:``,
+``cmdFileReadContentWithName:``, ``flashCreate/...``) — those still need their
+inner layouts verified before being added.

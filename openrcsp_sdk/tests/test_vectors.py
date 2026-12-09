@@ -448,6 +448,7 @@ class GoldenVectorTests(unittest.TestCase):
         """Attribute decoders (typed + raw fallback) and the misc opcode families."""
         attrs = self.data["attrs"]
         self.assertEqual(len(ATT.ATTR_NAMES), attrs["names_count"])
+        self.assertEqual(len(ATT.ATTR_IDS), attrs["vendor_ids_count"])
         self.assertEqual(sorted(ATT.DECODERS), attrs["decoded_ids"])
         self.assertEqual(sorted(ATT.U8_ATTRS), attrs["u8_ids"])
         for name, vec in attrs["samples"].items():

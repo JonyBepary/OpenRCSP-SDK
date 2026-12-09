@@ -158,7 +158,7 @@ class DefaultRcspDialect(RcspDialect):
         self, opcode: int, payload: bytes, state: statemod.DeviceState
     ) -> Dict[str, object]:
         if opcode == CMD_GET_SYS_INFO and len(payload) > 1:
-            return statemod.state_changes_from_attrs(decode_attrs(payload[1:]))
+            return statemod.state_changes_from_attrs(decode_attrs(payload[1:]), state)
         if opcode == CMD_GET_ADV_INFO and payload:
             return statemod.parse_adv_info(payload)
         return {}
@@ -169,7 +169,7 @@ class DefaultRcspDialect(RcspDialect):
         if frame.opcode == CMD_NOTIFY_ADV_INFO:
             return statemod.parse_adv_push(frame.payload)
         if frame.opcode == CMD_UPDATE_SYS_INFO and len(frame.payload) > 1:
-            return statemod.state_changes_from_attrs(decode_attrs(frame.payload[1:]))
+            return statemod.state_changes_from_attrs(decode_attrs(frame.payload[1:]), state)
         return {}
 
     def build_set_anc(

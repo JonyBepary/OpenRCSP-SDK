@@ -42,6 +42,14 @@ class DeviceState:
     eq_gains: List[int] = dataclasses.field(default_factory=list)
     eq_freqs: List[int] = dataclasses.field(default_factory=list)
     volume: int = 0
+    #: attribute 11 (vendor order: arg2 then arg1)
+    high_bass_arg1: int = 0
+    high_bass_arg2: int = 0
+    #: human-readable light state (attribute 7)
+    light_state: str = ""
+    #: every decoded attribute seen this session (attr id -> description)
+    features: Dict[int, str] = dataclasses.field(default_factory=dict)
+    features_json: str = "{}"
 
     def as_dbus(self) -> Dict[str, object]:
         return {
@@ -62,6 +70,10 @@ class DeviceState:
             "EqGains": list(self.eq_gains),
             "EqFreqs": list(self.eq_freqs),
             "Volume": self.volume,
+            "HighBassArg1": self.high_bass_arg1,
+            "HighBassArg2": self.high_bass_arg2,
+            "LightState": self.light_state,
+            "FeaturesJson": self.features_json,
         }
 
 
@@ -157,8 +169,18 @@ def parse_eq_freqs(payload: bytes) -> List[int]:
     return EqPreset.decode(payload).freqs
 
 
-def state_changes_from_attrs(attrs: List[Attr]) -> Dict[str, object]:
-    """Map attribute TLVs (from 0x07 replies or 0x09 echoes) to state changes."""
+def state_changes_from_attrs(attrs: List[Attr],
+                             state: Optional["DeviceState"] = None) -> Dict[str, object]:
+    """Map attribute TLVs (from 0x07 replies or 0x09 echoes) to state changes.
+
+    When ``state`` is given, every decoded attribute also accumulates into
+    ``state.features`` and is published as ``FeaturesJson`` (additive D-Bus
+    property), so the whole verified attribute surface is observable even for
+    values that have no dedicated property yet.
+    """
+    from . import attrs as attrlib
+    import json
+
     changes: Dict[str, object] = {}
     for attr in attrs:
         if attr.type == ATTR_CURRENT_NOISE_MODE and len(attr.data) == 9:
@@ -186,6 +208,21 @@ def state_changes_from_attrs(attrs: List[Attr]) -> Dict[str, object]:
                 pass
         elif attr.type == ATTR_VOLUME and attr.data:
             changes["Volume"] = int(attr.data[0])
+
+        # generic typed decoding (attrs.py) fills the remaining properties and
+        # the FeaturesJson snapshot
+        parsed = attrlib.parse_attr(attr)
+        if isinstance(parsed, attrlib.HighBass):
+            changes["HighBassArg1"] = parsed.arg1
+            changes["HighBassArg2"] = parsed.arg2
+        elif hasattr(parsed, "describe"):
+            if attr.type == 7:                       # light
+                changes["LightState"] = parsed.describe()
+            if state is not None:
+                state.features[attr.type] = parsed.describe()
+        if state is not None:
+            changes["FeaturesJson"] = json.dumps(
+                {str(k): v for k, v in sorted(state.features.items())}, sort_keys=True)
     return changes
 
 

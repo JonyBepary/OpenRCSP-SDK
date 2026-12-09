@@ -90,7 +90,10 @@ class AttrDecodeTests(unittest.TestCase):
                                 P.Attr(15, b"\x01")])
         self.assertEqual(parsed[A.ATTR_BATTERY].value, 100)
         self.assertEqual(parsed[15].value, 1)
-        self.assertEqual(len(A.ATTR_NAMES), 55)
+        self.assertEqual(len(A.ATTR_NAMES), 28)          # public namespace
+        self.assertEqual(len(A.ATTR_IDS), 55)            # vendor table
+        self.assertEqual(A.ATTR_NAMES[0], "battery")     # not the SPDIF/ID3 id 0
+        self.assertEqual(A.ATTR_NAMES[20], "hearing-assist")
 
     def test_builders(self) -> None:
         self.assertEqual(A.light_attr(C.LightState.off()).type, A.ATTR_LIGHT)

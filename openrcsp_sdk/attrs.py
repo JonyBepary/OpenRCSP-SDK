@@ -41,7 +41,25 @@ from .protocol import (
 #: public-namespace attribute id -> vendor constant name
 from .reference import SYS_INFO_ATTRS  # noqa: E402  (grouped with the registry)
 
-ATTR_NAMES: Dict[int, str] = dict(SYS_INFO_ATTRS)
+#: vendor name -> id (the vendor table is namespaced and therefore ambiguous for
+#: a reverse lookup: id 0 is battery in the public namespace, SPDIF status in the
+#: soundbox namespace, ID3 title in the music namespace, …)
+ATTR_IDS: Dict[str, int] = dict(SYS_INFO_ATTRS)
+
+#: id -> name **for the public namespace** (PROTOCOL.md §5.5)
+PUBLIC_ATTR_NAMES: Dict[int, str] = {
+    0: "battery", 1: "volume", 2: "device-info", 3: "err", 4: "eq",
+    5: "file-type", 6: "cur-mode-type", 7: "light", 8: "fm-tx",
+    9: "emitter-mode", 10: "emitter-connect-status", 11: "high-and-bass",
+    12: "eq-preset", 13: "current-noise-mode", 14: "all-noise-mode",
+    15: "phone-status", 16: "fixed-len-data", 17: "soundcard-eq-freq",
+    18: "soundcard-eq-gain", 19: "soundcard", 20: "hearing-assist",
+    21: "adaptive-anc", 22: "smart-no-pick", 23: "scene-denoise",
+    24: "wind-noise-detection", 25: "vocal-booster", 26: "ai",
+    27: "double-connect",
+}
+
+ATTR_NAMES: Dict[int, str] = dict(PUBLIC_ATTR_NAMES)
 
 #: ids that carry a single unsigned byte (verified: builder writes one byte and
 #: the handler reads ``attrData[0]``)
@@ -320,7 +338,7 @@ def parse_attr(attr: Attr) -> Any:
     if decoder is not None:
         try:
             return decoder(data)
-        except ValueError:
+        except (ValueError, IndexError, struct.error):
             pass
     if attr.type in U8_ATTRS and data:
         return U8Value(attr.type, U8_ATTRS[attr.type], data[0])
@@ -379,7 +397,7 @@ def adaptive_anc_attr(on: bool, state: int = 0, code: int = 0) -> Attr:
 
 
 __all__ = [
-    "ATTR_NAMES", "U8_ATTRS", "DECODERS",
+    "ATTR_NAMES", "ATTR_IDS", "U8_ATTRS", "DECODERS",
     "RawAttr", "U8Value", "HighBass", "VoiceToggle", "SceneDenoise", "SmartNoPick",
     "AdaptiveData", "SoundCardInfo", "SoundCardEqGain", "FixedLenData",
     "parse_attr", "parse_attrs", "describe_attr",

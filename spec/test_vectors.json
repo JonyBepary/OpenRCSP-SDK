@@ -167,7 +167,7 @@
    24,
    25
   ],
-  "names_count": 55,
+  "names_count": 28,
   "samples": {
    "adaptive_anc": {
     "describe": "adaptive-anc on=True state=2 code=3",
@@ -175,7 +175,7 @@
     "type": 21
    },
    "battery": {
-    "describe": "attr0=88",
+    "describe": "battery=88",
     "payload_hex": "58",
     "type": 0
    },
@@ -195,7 +195,7 @@
     "type": 15
    },
    "raw_hearing": {
-    "describe": "attr20: 0102",
+    "describe": "hearing-assist: 0102",
     "payload_hex": "0102",
     "type": 20
    },
@@ -233,7 +233,8 @@
    15,
    26,
    27
-  ]
+  ],
+  "vendor_ids_count": 55
  },
  "eq_preset": {
   "expected_freqs": [

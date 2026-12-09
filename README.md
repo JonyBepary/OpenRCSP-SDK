@@ -157,3 +157,6 @@ C.FileTransferStart(path="/a.mp3", size=1024).encode()
 * `openrcsp_sdk/filetransfer.py` — browse (`PathData`), small-file read/add/
   update/delete, large-file start, transfer notify, delete-by-cluster and the
   `0x30` container (cancel pinned, params/data opaque).
+* `openrcsp_sdk/fileops.py` — read-file content (`0x24`: by name / cluster /
+  dev+name, stop, cancel) and device-extend (`0x27`), including the vendor's
+  GBK vs `\\U`+UTF-16LE name encoding.

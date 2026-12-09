@@ -11,6 +11,7 @@ from openrcsp_sdk import jieli_auth as A
 from openrcsp_sdk import protocol as P
 from openrcsp_sdk import alarm as ALM
 from openrcsp_sdk import commands as CMD
+from openrcsp_sdk import fileops as FOP
 from openrcsp_sdk import filetransfer as FT
 from openrcsp_sdk import music as MUS
 from openrcsp_sdk import settings as SET
@@ -403,6 +404,42 @@ class GoldenVectorTests(unittest.TestCase):
             self.assertEqual(FT.DATA_TRANSFER_OPS[int(code)], name)
         for code, name in v["path_types"].items():
             self.assertEqual(FT.PATH_TYPES[int(code)], name)
+
+    def test_fileops_vectors(self) -> None:
+        """0x24 read-file-content and 0x27 device-extend payloads + name encoding."""
+        v = self.data["fileops"]
+
+        enc = v["name_encoding"]
+        self.assertEqual(FOP.encode_name("song").hex(), enc["gbk_hex"])
+        self.assertEqual(FOP.encode_name("Ünï", unicode=True).hex(), enc["unicode_hex"])
+        self.assertEqual(FOP.UNICODE_PREFIX.hex(), enc["unicode_prefix_hex"])
+
+        rf = v["read_file"]
+        for name in ("with_name", "with_cluster", "with_dev_and_name", "unicode_name"):
+            with self.subTest(case=name):
+                req = FOP.ReadFileRequest.decode(bytes.fromhex(rf[name]["payload_hex"]))
+                for field, value in rf[name]["fields"].items():
+                    self.assertEqual(getattr(req, field), value, field)
+                self.assertEqual(req.encode().hex(), rf[name]["payload_hex"])
+        self.assertEqual(FOP.ReadFileRequest.decode(
+            bytes.fromhex(rf["stop"]["payload_hex"])).op, FOP.READ_FILE_STOP)
+        cancel = FOP.ReadFileRequest.decode(bytes.fromhex(rf["cancel"]["payload_hex"]))
+        self.assertEqual(cancel.reason, rf["cancel"]["reason"])
+        self.assertEqual(cancel.encode().hex(), rf["cancel"]["payload_hex"])
+        for code, name in rf["ops"].items():
+            self.assertEqual(FOP.READ_FILE_OPS[int(code)], name)
+
+        de = v["device_extend"]
+        ext = FOP.DeviceExtend.decode(bytes.fromhex(de["file_transfer"]["payload_hex"]))
+        for field, value in de["file_transfer"]["fields"].items():
+            self.assertEqual(getattr(ext, field), value, field)
+        self.assertEqual(ext.encode().hex(), de["file_transfer"]["payload_hex"])
+        for key in ("delete_file", "read_file"):
+            with self.subTest(case=key):
+                d = FOP.DeviceExtend.decode(bytes.fromhex(de[key]["payload_hex"]))
+                self.assertEqual(d.encode().hex(), de[key]["payload_hex"])
+        for code, name in de["ops"].items():
+            self.assertEqual(FOP.EXTEND_OPS[int(code)], name)
 
     def test_rfcomm_l2cap_vectors(self) -> None:
         rf = self.data["rfcomm_l2cap"]

@@ -1532,3 +1532,57 @@ The iOS surface also names the remaining big-file calls
 (``cmdBigFileData:WithFileName:``, ``cmdBigFileSendPackageId:Data:``,
 ``cmdFileReadContentWithName:``, ``flashCreate/...``) — those still need their
 inner layouts verified before being added.
+
+---
+
+## 24. Read-file content (`0x24`) and device extend (`0x27`)
+
+`openrcsp_sdk/fileops.py`. Verified from the vendor serializers
+(``ReadFileFromDeviceCmd$*Param.getParamData``,
+``DeviceExtendParamCmd$*Param.toData``) plus the iOS selectors
+(``cmdFileReadContentWithName:``, ``cmdFileReadContentWithFileClus:``,
+``cmdExpandFileGetInfoTpParams:DevHandle:``,
+``cmdExpandFileSetNameTpParams:DevHandle:ParentCluster:dirName:``).
+
+### 24.1 Name encoding
+
+The vendor encodes file names as **GBK**, or — when the caller asks for Unicode —
+as the ASCII marker ``\U`` followed by UTF-16LE bytes:
+
+```
+song   -> 73 6f 6e 67
+Ünï    -> 5c 55 dc 00 6e 00 ef 00        ("\U" + UTF-16LE)
+```
+
+`fileops.encode_name()` / `decode_name()` implement both directions and
+auto-detect on decode.
+
+### 24.2 `0x24` — read a file's content
+
+| op | Name | Payload after `op u8` |
+|---|---|---|
+| `0x00` | start with name | `offset u32 BE | nameData` |
+| `0x01` | start with cluster | `devHandle u32 BE | offset u32 BE | cluster u32 BE` (13 B) |
+| `0x02` | start with dev + name | `devHandle u32 BE | offset u32 BE | nameLen u8 | nameData` |
+| `0x80` | stop | — |
+| `0x81` | cancel | `reason u8` |
+
+### 24.3 `0x27` — device extend
+
+Container: `op u8 | devHandle u32 BE` (+ op-specific fields). Known ops are
+`0` file-transfer (adds `hasCrc16 u8`), `1` delete-file and `2` read-file; the
+remaining op-specific fields are kept as opaque bytes because their layout is
+not verified:
+
+```python
+from openrcsp_sdk import fileops as O
+O.ReadFileRequest(op=O.READ_FILE_WITH_NAME, offset=0, name="a.mp3").encode()
+# b'\x00\x00\x00\x00\x00a.mp3'
+O.ReadFileRequest(op=O.READ_FILE_WITH_CLUSTER, dev_handle=1, offset=0, cluster=7).encode()
+O.DeviceExtend(op=O.EXTEND_FILE_TRANSFER, dev_handle=7, has_crc16=True).encode()
+# b'\x00\x00\x00\x00\x07\x01'
+```
+
+Still unverified in this area: the flash file system (`0x1A`, ``flash*``
+selectors), the ``cmdBigFileSendPackageId:Data:`` data-transfer params, and the
+remaining `0x27` op payloads.

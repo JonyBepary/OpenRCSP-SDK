@@ -308,6 +308,82 @@
    "9": "green-mood"
   }
  },
+ "fileops": {
+  "device_extend": {
+   "delete_file": {
+    "payload_hex": "0100000001"
+   },
+   "file_transfer": {
+    "fields": {
+     "dev_handle": 7,
+     "has_crc16": true,
+     "op": 0
+    },
+    "payload_hex": "000000000701"
+   },
+   "ops": {
+    "0": "file-transfer",
+    "1": "delete-file",
+    "2": "read-file"
+   },
+   "read_file": {
+    "payload_hex": "0200000001"
+   }
+  },
+  "name_encoding": {
+   "gbk_hex": "736f6e67",
+   "unicode_hex": "5c55dc006e00ef00",
+   "unicode_prefix_hex": "5c55"
+  },
+  "read_file": {
+   "cancel": {
+    "payload_hex": "8101",
+    "reason": 1
+   },
+   "ops": {
+    "0": "start-with-name",
+    "1": "start-with-cluster",
+    "128": "stop",
+    "129": "cancel",
+    "2": "start-with-dev-and-name"
+   },
+   "stop": {
+    "payload_hex": "80"
+   },
+   "unicode_name": {
+    "fields": {
+     "name": "\u00dcn\u00ef",
+     "offset": 0,
+     "unicode": true
+    },
+    "payload_hex": "00000000005c55dc006e00ef00"
+   },
+   "with_cluster": {
+    "fields": {
+     "cluster": 3,
+     "dev_handle": 1,
+     "offset": 2
+    },
+    "payload_hex": "01000000010000000200000003"
+   },
+   "with_dev_and_name": {
+    "fields": {
+     "dev_handle": 1,
+     "name": "x",
+     "offset": 2
+    },
+    "payload_hex": "0200000001000000020178"
+   },
+   "with_name": {
+    "fields": {
+     "name": "a.mp3",
+     "offset": 256,
+     "unicode": false
+    },
+    "payload_hex": "0000000100612e6d7033"
+   }
+  }
+ },
  "filetransfer": {
   "data_transfer": {
    "cancel_hex": "02",

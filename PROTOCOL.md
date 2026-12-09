@@ -805,9 +805,9 @@ buds connected (no BlueZ transition fires in that case).
 | Preset table values | **[S]**, cross-checked against capture |
 | TargetInfo LTV map + real values | **verified** |
 | ANC VoiceMode layout | **[S]** (read/write paths traced) |
-| Our own SPP request/response cycle | **not yet** — device gated (§11.1) |
+| Our own SPP request/response cycle | **verified** — kernel RFCOMM + RcspAuth (§11.1/§11.2) |
 | BLE RCSP | present but inert **[V]** |
-| Auth handshake (`RcspAuth`) | not needed here; native/obfuscated, unreversed |
+| Auth handshake (`RcspAuth`) | **verified** — E1/SAFER+, `jieli_auth.py` (§11.1) |
 
 ---
 
@@ -835,7 +835,7 @@ Captured hashes: `base.apk`
 
 ---
 
-## 14. QCY `JL_NEW` (`CMD_CUSTOM = 0xFF` tunnel)  **[V]**
+## 14. QCY `JL_NEW` (`0xFF` custom tunnel)  **[V]**
 
 Verified live on **QCY MeloBuds N20 Pro** (`HT20S`, JieLi `0x05D6`, Bluetooth 6.0 /
 `LMP 0x0E`, QCY VID `0x521C`, PID `0x8079`, firmware `2.2.11`, anonymized example
@@ -887,3 +887,224 @@ auto-registers via `@register_dialect` so `select_dialect()` chooses it automati
 | `0x01` | `0x04` anti-wind / `0x05` adaptive | `0x00` | Wind / Adaptive ANC |
 | `0x02` | `0x00` | `0x00` | Off |
 | `0x03` | `0x01` | `0x04` | Transparency |
+
+---
+
+## 15. Vendor reference tables (official JieLi SDKs)
+
+Generated from the **official** SDK artifacts with jadx, snapshot committed at
+`spec/jieli_reference.json` and exposed as data + helpers in
+`openrcsp_sdk/reference.py` (regenerate with `spec/tools/gen_reference.py`).
+
+| Source | Artifact | What it gives us |
+|---|---|---|
+| [Android-JL_Bluetooth](https://github.com/Jieli-Tech/Android-JL_Bluetooth) | `jl_bluetooth_rcsp_V4.2.0_40250-release.aar` | RCSP opcodes, `AttrAndFunCode`, `ErrorCode`, `StateCode`, `JLChipFlag`, `JL_DeviceType` |
+| [ios-JL_Bluetooth](https://github.com/Jieli-Tech/ios-JL_Bluetooth) | `JL_OTALib.framework` + docs | protocol mirror (Swift/ObjC), cross-check |
+| [Android-JL_OTA](https://github.com/Jieli-Tech/Android-JL_OTA) | `jl_bt_ota_V1.11.0_11015-release.aar` | OTA opcodes/errors/states, `JL_Constant` framing |
+| [iOS-JL_OTA](https://github.com/Jieli-Tech/iOS-JL_OTA) | `JL_OTALib.framework` | OTA protocol mirror |
+
+Coverage now in-tree: **70 RCSP opcodes**, 22 `ATTR_TYPE_*`,
+55 `SYS_INFO_ATTR_*`, 12 `SYS_INFO_FUNCTION_*`,
+35 `FUNCTION_*` sub-commands, 11 `ADV_TYPE_*`,
+72 error codes, 16 chip flags, 7 device
+types, 20 OTA opcodes.
+
+### 15.1 Naming policy
+
+`reference.OPCODES` holds the **vendor-canonical** name for every opcode;
+`protocol.py` defines every vendor name with the vendor value, and keeps
+OpenRCSP's historical shorter names as aliases (`reference.LOCAL_ALIASES`), e.g.
+`CMD_SETTINGS_MTU` == `CMD_SETTINGS_COMMUNICATION_MTU` == `0xD1`.
+
+One deliberate divergence, documented in `reference.NAME_COLLISIONS`:
+
+| Opcode | Vendor name | OpenRCSP |
+|---|---|---|
+| `0xFF` | `CMD_EXTRA_CUSTOM` | `CMD_CUSTOM` (kept for compatibility) **and** `CMD_EXTRA_CUSTOM` |
+| `0xF0` | `CMD_CUSTOM` | `CMD_APP_CUSTOM` |
+
+`CMD_CUSTOM` therefore stays `0xFF` (app/QCY tunnel) so existing callers keep
+working; use `reference.opcode_name()` for the vendor spelling and
+`CMD_APP_CUSTOM` for the vendor's `0xF0` command.
+
+Note `0x06` is `CMD_DISCONNECT_CLASSIC_BLUETOOTH` in the opcode table **and** the
+auth-reset frame the OTA/auth layer sends (`jieli_auth.RESET_AUTH`); both facts
+are in §11.1.
+
+### 15.2 Chip flags (`JLChipFlag`)
+
+| Flag | Name |
+|---|---|
+| 0 | `JL_CHIP_FLAG_692X_AI_SOUNDBOX` |
+| 1 | `JL_CHIP_FLAG_692X_ST_SOUNDBOX` |
+| 2 | `JL_CHIP_FLAG_693X_TWS_HEADSET` |
+| 3 | `JL_CHIP_FLAG_695X_CHARGINGBIN` |
+| 4 | `JL_CHIP_FLAG_697X_TWS_HEADSET` |
+| 5 | `JL_CHIP_FLAG_696X_SOUNDBOX` |
+| 6 | `JL_CHIP_FLAG_696X_TWS_SOUNDBOX` |
+| 7 | `JL_CHIP_FLAG_695X_SOUND_CARD` |
+| 8 | `JL_CHIP_FLAG_695X_WATCH` |
+| 9 | `JL_CHIP_FLAG_701X_WATCH` |
+| 10 | `JL_CHIP_FLAG_MANIFEST_EARPHONE` |
+| 11 | `JL_CHIP_FLAG_MANIFEST_SOUNDBOX` |
+| 12 | `JL_COLOR_SCREEN_CHARGING_CASE` |
+| 13 | `JL_CHIP_FLAG_707N_WATCH` |
+| 14 | `JL_CHIP_FLAG_DONGLE_SDK` |
+| 254 | `COMMON_SDK` |
+
+`reference.chip_flag_from_project_code()` maps the `projectCode` LTV (type 12)
+onto these flags — e.g. `jl_sdk_ac697_publish` → **4** (`JL_CHIP_FLAG_697X_TWS_HEADSET`,
+the HOCO EQ34). `dialect.select_dialect(..., chip_flag=…)` uses
+`DialectCapabilities.chip_flags` (empty = any chip, so existing dialects are
+unaffected) so chipset-specific quirk handling can be added without vendor
+`if/else` in the daemon.
+
+### 15.3 OTA opcodes (`jl_bt_ota`)
+
+| Opcode | Vendor name |
+|---|---|
+| 0x01 | `CMD_DATA` |
+| 0x02 | `CMD_GET_TARGET_FEATURE_MAP` |
+| 0x03 | `CMD_GET_TARGET_INFO` |
+| 0x06 | `CMD_DISCONNECT_CLASSIC_BLUETOOTH` |
+| 0x0B | `CMD_SWITCH_DEVICE_REQUEST` |
+| 0xC2 | `CMD_ADV_DEVICE_NOTIFY` |
+| 0xC3 | `CMD_ADV_NOTIFY_SETTINGS` |
+| 0xC4 | `CMD_ADV_DEV_REQUEST_OPERATION` |
+| 0xD1 | `CMD_SETTINGS_COMMUNICATION_MTU` |
+| 0xD4 | `CMD_GET_DEV_MD5` |
+| 0xE1 | `CMD_OTA_GET_DEVICE_UPDATE_FILE_INFO_OFFSET` |
+| 0xE2 | `CMD_OTA_INQUIRE_DEVICE_IF_CAN_UPDATE` |
+| 0xE3 | `CMD_OTA_ENTER_UPDATE_MODE` |
+| 0xE4 | `CMD_OTA_EXIT_UPDATE_MODE` |
+| 0xE5 | `CMD_OTA_SEND_FIRMWARE_UPDATE_BLOCK` |
+| 0xE6 | `CMD_OTA_GET_DEVICE_REFRESH_FIRMWARE_STATUS` |
+| 0xE7 | `CMD_REBOOT_DEVICE` |
+| 0xE8 | `CMD_OTA_NOTIFY_UPDATE_CONTENT_SIZE` |
+| 0xF0 | `CMD_CUSTOM` |
+| 0xFF | `CMD_EXTRA_CUSTOM` |
+
+### 15.4 Status / error codes
+
+`ERRORS` maps both category codes (`ERR_NONE 0`, `ERR_COMMON 1`, …, `ERR_AURACAST_BROADCAST 7`)
+and the `SUB_ERR_*` range (4096+). `reference.describe_status(code)` is used by
+`client.py`, `transport_spp.py` and the daemon so logs and UI show
+`status=0x1001 SUB_ERR_PARAMETER` instead of a bare hex byte.
+
+---
+
+## 16. OTA — firmware update (0xE1–0xE8)
+
+Derived from the official `jl_bt_ota_V1.11.0_11015` (`com.jieli.jl_bt_ota`):
+command parameters, `OtaCmdHandler` response parsing, the error mapping in
+`RcspOTA.convertCmdE2Error` / `convertCmdE6Error`, and the orchestration in
+`BluetoothOTAManager` (`upgradeStep04`). Implemented in
+`openrcsp_sdk/ota.py`, golden vectors in `spec/test_vectors.json` (`ota`).
+
+### 16.1 The update is **device-driven**
+
+The earbuds pull the image; the host never pushes blocks. A "host pushes
+blocks" implementation stalls, which is the classic JieLi OTA mistake.
+
+```
+host  0xE1 GetFileOffset        ─────────────▶   (empty request)
+host  ◀─────────────  u32 flag_offset + u16 flag_len
+host  read flag bytes from the update FILE
+host  0xE2 InquireUpdate(flag)  ─────────────▶
+host  ◀─────────────  u8 0 = updatable, 1..7 = reason
+host  0xE3 EnterUpdateMode      ─────────────▶
+host  ◀─────────────  u8
+
+      ┌──────────── device pulls ────────────┐
+      │ 0xE8 ContentSize   u32 total[,u32 progress]   (device → host)
+      │ 0xE5 SendBlock     u32 offset + u16 len       (device → host)
+      │ host replies with the firmware bytes at that window
+      │ … until the device asks with offset=0 len=0 (complete)
+      └──────────────────────────────────────┘
+
+host  0xE6 QueryStatus          ─────────────▶
+host  ◀─────────────  u8 0 = success, 1..9 = reason
+host  0xE7 Reboot(0)            ─────────────▶
+```
+
+### 16.2 Payloads
+
+| Opcode | Direction | Request payload | Response payload |
+|---|---|---|---|
+| `0xE1` GetFileOffset | host → dev | *empty* | `u32 offset` + `u16 len` (≥6 bytes) |
+| `0xE2` InquireUpdate | host → dev | flag bytes read from the file | `u8` can-update |
+| `0xE3` EnterUpdateMode | host → dev | *empty* | `u8` |
+| `0xE4` ExitUpdateMode | host → dev | *empty* | `u8` result |
+| `0xE5` SendBlock | **dev → host** | `u32 offset` + `u16 len` | firmware bytes (raw) |
+| `0xE6` QueryStatus | host → dev | *empty* | `u8` result |
+| `0xE7` Reboot | host → dev | `u8` 0 = reboot, 1 = power off | *empty* |
+| `0xE8` ContentSize | **dev → host** | `u32 total` [, `u32 progress`] | *empty* |
+
+`offset == 0 and len == 0` in `0xE5` is the completion marker: reply with an
+empty success and query `0xE6`.
+
+The **file flag** is a small header inside the update file at
+`(flag_offset, flag_len)`; it is what the device checks before allowing the
+update. Read it locally with bounds checks (vendor `OtaDataCache`).
+
+### 16.3 Inquire (0xE2) error codes
+
+| Code | Meaning |
+|---|---|
+| 1 | `SUB_ERR_DEVICE_LOW_VOLTAGE` |
+| 2 | `SUB_ERR_CHECK_UPGRADE_FILE` |
+| 3 | `SUB_ERR_UPGRADE_FILE_VERSION_SAME` |
+| 4 | `SUB_ERR_TWS_NOT_CONNECT` |
+| 5 | `SUB_ERR_HEADSET_NOT_IN_CHARGING_BIN` |
+| 6 | `SUB_ERR_OTA_IN_PROGRESS` |
+| 7 | `SUB_ERR_DEVICE_IN_DOUBLE_CONNECTION` |
+| other | `SUB_ERR_OTA_FAILED` |
+
+### 16.4 Status (0xE6) error codes
+
+| Code | Meaning |
+|---|---|
+| 1 | `SUB_ERR_CHECK_RECEIVED_DATA_FAILED` |
+| 2 | `SUB_ERR_OTA_FAILED` |
+| 3 | `SUB_ERR_UPGRADE_KEY_NOT_MATCH` |
+| 4 | `SUB_ERR_CHECK_UPGRADE_FILE` |
+| 5 | `SUB_ERR_UPGRADE_TYPE_NOT_MATCH` |
+| 6 | `SUB_ERR_UPGRADE_DATA_LEN` |
+| 7 | `SUB_ERR_UPGRADE_FLASH_READ` |
+| 8 | `SUB_ERR_UPGRADE_CMD_TIMEOUT` |
+| 9 | `SUB_ERR_UPGRADE_SAME_FILE` |
+| other | `SUB_ERR_UPGRADE_UNKNOWN` |
+
+### 16.5 Using it
+
+```python
+from openrcsp_sdk import ota
+
+sm = ota.OtaStateMachine(ota.UpdateFile(path="/path/firmware.bin"))
+while not (sm.done or sm.failed):
+    request = sm.next_request()
+    if request is not None:                      # host → device
+        frame = link.request(request.opcode, request.payload)
+        sm.on_response(frame)
+    for device_frame in link.drain():            # device → host (0xE5 / 0xE8)
+        reply = sm.on_device_request(device_frame)
+        if reply is not None:
+            link.send_frame(reply)
+    print(f"{sm.progress.percent}% (block {sm.progress.blocks})")
+```
+
+`OtaStateMachine` is transport-agnostic (no I/O): the caller supplies frames and
+sends the replies. `sm.progress` exposes phase, percent, block count and the
+last vendor error name.
+
+### 16.6 Notes and limits
+
+* Block lengths are chosen by the **device**; the host only serves windows, so a
+  small ATT MTU matters for the *reply* size, not for flow control.
+* The vendor SDK can resume from a `progress` value in `0xE8`; this
+  implementation records it (`sm.progress.sent`) but always serves the window the
+  device asks for, which is what the device expects after a resume.
+* `0xE4 ExitUpdateMode` exists for aborting; the state machine does not send it
+  automatically on failure (the caller decides, matching the vendor behaviour).
+* Signature / checksum validation of the image is the **device's** job; the vendor
+  host SDK does not pre-validate the file beyond reading it.

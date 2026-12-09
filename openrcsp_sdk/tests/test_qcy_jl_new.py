@@ -1,4 +1,4 @@
-"""Unit tests for QCY JL_NEW (0xFF CMD_CUSTOM tunnel) codec."""
+"""Unit tests for QCY JL_NEW (0xFF CMD_EXTRA_CUSTOM tunnel) codec."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ class QcyJlNewTests(unittest.TestCase):
         push_frame = P.decode_frame(push_raw)
         self.assertTrue(push_frame.is_command)
         self.assertFalse(push_frame.has_response)
-        self.assertEqual(push_frame.opcode, P.CMD_CUSTOM)
+        self.assertEqual(push_frame.opcode, P.CMD_EXTRA_CUSTOM)
         cmd_id, params = Q.decode_item(push_frame.payload)
         self.assertEqual(cmd_id, Q.QCY_CMD_ANC)
         anc = Q.QcyAncSetting.decode(params)
@@ -134,7 +134,7 @@ class QcyJlNewDialectTests(unittest.TestCase):
         st = S.DeviceState()
         reqs = dialect.build_refresh_requests(st)
         self.assertEqual(len(reqs), 4)
-        self.assertTrue(all(r.opcode == P.CMD_CUSTOM for r in reqs))
+        self.assertTrue(all(r.opcode == P.CMD_EXTRA_CUSTOM for r in reqs))
         self.assertEqual(
             [r.payload for r in reqs],
             [
@@ -157,7 +157,7 @@ class QcyJlNewDialectTests(unittest.TestCase):
 
         # Battery (0x2F)
         bat_changes = dialect.decode_response(
-            P.CMD_CUSTOM, bytes.fromhex("2f0355d0be"), st
+            P.CMD_EXTRA_CUSTOM, bytes.fromhex("2f0355d0be"), st
         )
         self.assertEqual(
             bat_changes,
@@ -175,7 +175,7 @@ class QcyJlNewDialectTests(unittest.TestCase):
 
         # ANC response + push (0x17)
         anc_changes = dialect.decode_response(
-            P.CMD_CUSTOM, bytes.fromhex("1703010101"), st
+            P.CMD_EXTRA_CUSTOM, bytes.fromhex("1703010101"), st
         )
         self.assertEqual(anc_changes, {"AncMode": 1, "AncLevel": 1, "AncMax": 2})
 
@@ -188,7 +188,7 @@ class QcyJlNewDialectTests(unittest.TestCase):
         # EQ v2 (0x22) emits int lists for D-Bus an/aq
         default_eq = Q.QCY_N20_PRO_PRESETS["default"].encode()
         eq_changes = dialect.decode_response(
-            P.CMD_CUSTOM, bytes([0x22, len(default_eq)]) + default_eq, st
+            P.CMD_EXTRA_CUSTOM, bytes([0x22, len(default_eq)]) + default_eq, st
         )
         self.assertEqual(eq_changes["EqPreset"], 0)
         self.assertIsInstance(eq_changes["EqGains"], list)
@@ -200,7 +200,7 @@ class QcyJlNewDialectTests(unittest.TestCase):
 
         custom_eq = Q.QcyEqV2.custom([1.4, -2.6, 0, 0, 0, 0, 0, 0, 0, 8.0]).encode()
         custom_changes = dialect.decode_response(
-            P.CMD_CUSTOM, bytes([0x22, len(custom_eq)]) + custom_eq, st
+            P.CMD_EXTRA_CUSTOM, bytes([0x22, len(custom_eq)]) + custom_eq, st
         )
         self.assertEqual(custom_changes["EqPreset"], 9)
         self.assertEqual(custom_changes["EqGains"][0], 1)
@@ -209,7 +209,7 @@ class QcyJlNewDialectTests(unittest.TestCase):
         self.assertEqual(custom_changes["EqFreqs"], list(Q.EQ_CUSTOM_FREQS))
 
         # Prompt tone volume (0x1D)
-        vol_changes = dialect.decode_response(P.CMD_CUSTOM, bytes.fromhex("1d02050a"), st)
+        vol_changes = dialect.decode_response(P.CMD_EXTRA_CUSTOM, bytes.fromhex("1d02050a"), st)
         self.assertEqual(vol_changes, {"Volume": 5})
 
         # ADV 0xC1 / 0xC2 fallback still decoded
@@ -230,9 +230,9 @@ class QcyJlNewDialectTests(unittest.TestCase):
         self.assertEqual(adv_push_changes["LeftBattery"], 96)
 
         # Safe handling for empty write acks, unknown opcodes/items, malformed payloads
-        self.assertEqual(dialect.decode_response(P.CMD_CUSTOM, b"", st), {})
-        self.assertEqual(dialect.decode_response(P.CMD_CUSTOM, b"\x99\x01\x00", st), {})
-        self.assertEqual(dialect.decode_response(P.CMD_CUSTOM, b"\x17\x01\x01", st), {})
+        self.assertEqual(dialect.decode_response(P.CMD_EXTRA_CUSTOM, b"", st), {})
+        self.assertEqual(dialect.decode_response(P.CMD_EXTRA_CUSTOM, b"\x99\x01\x00", st), {})
+        self.assertEqual(dialect.decode_response(P.CMD_EXTRA_CUSTOM, b"\x17\x01\x01", st), {})
         self.assertEqual(dialect.decode_response(P.CMD_GET_SYS_INFO, b"\xff", st), {})
         self.assertEqual(
             dialect.decode_push(
@@ -246,10 +246,10 @@ class QcyJlNewDialectTests(unittest.TestCase):
         st = S.DeviceState(anc_mode=1, anc_level=1, anc_max=2)
 
         # Observe noisy scene (0x01) level 1
-        dialect.decode_response(P.CMD_CUSTOM, bytes.fromhex("1703010101"), st)
+        dialect.decode_response(P.CMD_EXTRA_CUSTOM, bytes.fromhex("1703010101"), st)
 
         off_reqs = dialect.build_set_anc(0, 0, st)
-        self.assertEqual(off_reqs[0].opcode, P.CMD_CUSTOM)
+        self.assertEqual(off_reqs[0].opcode, P.CMD_EXTRA_CUSTOM)
         self.assertEqual(off_reqs[0].payload, bytes.fromhex("1703020000"))
 
         # Off -> ANC toggle (level=None) restores remembered noisy + strength 1
@@ -267,7 +267,7 @@ class QcyJlNewDialectTests(unittest.TestCase):
         self.assertEqual(tr_max[0].payload, bytes.fromhex("1703030107"))
 
         # Adaptive scene (0x05) has no strength; explicit strength > 0 switches to indoor (0x03)
-        dialect.decode_response(P.CMD_CUSTOM, bytes.fromhex("1703010500"), st)
+        dialect.decode_response(P.CMD_EXTRA_CUSTOM, bytes.fromhex("1703010500"), st)
         adapt_none = dialect.build_set_anc(1, None, S.DeviceState(anc_mode=0, anc_level=0, anc_max=0))
         self.assertEqual(adapt_none[0].payload, bytes.fromhex("1703010500"))
         adapt_lvl = dialect.build_set_anc(1, 2, st)
@@ -282,7 +282,7 @@ class QcyJlNewDialectTests(unittest.TestCase):
 
         # Native preset 0 -> default (id 1), 1 -> classic (id 6)
         r0 = dialect.build_set_eq_preset(0, st)
-        self.assertEqual(r0[0].opcode, P.CMD_CUSTOM)
+        self.assertEqual(r0[0].opcode, P.CMD_EXTRA_CUSTOM)
         self.assertEqual(
             Q.decode_item(r0[0].payload),
             (Q.QCY_CMD_EQ_V2, Q.QCY_N20_PRO_PRESETS["default"].encode()),
@@ -324,9 +324,9 @@ class QcyJlNewDialectTests(unittest.TestCase):
         self.assertEqual([int(b.gain_db) for b in eqg.bands], [8, -8, 0, 1, 2, 3, -3, 4, -4, 5])
 
         # Volume respects discovered tone max_vol (defaults to 8)
-        dialect.decode_response(P.CMD_CUSTOM, bytes.fromhex("1d02050a"), st)
+        dialect.decode_response(P.CMD_EXTRA_CUSTOM, bytes.fromhex("1d02050a"), st)
         rv = dialect.build_set_volume(15, st)
-        self.assertEqual(rv[0].opcode, P.CMD_CUSTOM)
+        self.assertEqual(rv[0].opcode, P.CMD_EXTRA_CUSTOM)
         self.assertEqual(rv[0].payload, bytes.fromhex("1d010a"))
 
 

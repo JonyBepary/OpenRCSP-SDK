@@ -19,6 +19,7 @@ import logging
 from typing import Dict, List, Optional, Sequence
 
 from . import eq as eqmod
+from .reference import describe_status
 from .protocol import (
     ATTR_BATTERY,
     ATTR_CURRENT_NOISE_MODE,
@@ -184,7 +185,7 @@ class RcspClient:
             self._pending.pop(sn, None)
         if frame.status not in (0, None):
             raise RcspError(
-                f"opcode 0x{opcode:02X} failed, status=0x{frame.status:02X}"
+                f"opcode 0x{opcode:02X} failed, {describe_status(frame.status)}"
             )
         return frame
 

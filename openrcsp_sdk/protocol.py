@@ -107,7 +107,47 @@ CMD_OTA_FW_STATUS = 0xE6
 CMD_REBOOT_DEVICE = 0xE7
 CMD_OTA_CONTENT_SIZE = 0xE8
 CMD_NOTIFY_PHONE_NUMBER_PLAY_MODE = 0xF1
-CMD_CUSTOM = 0xFF
+CMD_CUSTOM = 0xFF                       # app/QCY tunnel (vendor: CMD_EXTRA_CUSTOM)
+CMD_EXTRA_CUSTOM = 0xFF                 # vendor name for the same opcode
+CMD_APP_CUSTOM = 0xF0                   # vendor CMD_CUSTOM (0xF0, distinct from 0xFF)
+
+# Opcodes present in the official SDK (jl_bluetooth_rcsp 4.2.0) but historically
+# missing here; names follow reference.OPCODES (vendor-canonical).
+CMD_RECEIVE_SPEECH_START = 0x04
+CMD_RECEIVE_SPEECH_STOP = 0x05
+CMD_LRC_PUSH_START_TTS = 0x11
+CMD_QUERY_CONNECTED_PHONE_BT_INFO = 0x31
+CMD_AURACAST_ASSISTANT = 0x35
+CMD_SET_DEVICE_STORAGE = 0xD8
+
+# Vendor-canonical aliases for opcodes OpenRCSP already defined under shorter
+# names (see reference.LOCAL_ALIASES).  Values are identical; the aliases exist
+# so callers can use the vendor spelling without breaking older code.
+CMD_DISCONNECT_CLASSIC_BLUETOOTH = 0x06
+CMD_SYS_INFO_AUTO_UPDATE = 0x09
+CMD_SWITCH_DEVICE_REQUEST = 0x0B
+CMD_LRC_GET_START = 0x0F
+CMD_LRC_GET_STOP = 0x10
+CMD_START_PERIPHERALS_SCAN = 0x12
+CMD_NOTIFY_FILE_TRANSFER_OP = 0x18
+CMD_SEARCH_DEVICE = 0x19
+CMD_EXTERNAL_FLASH_IO_CTRL = 0x1A
+CMD_FILE_BROWSE_DELETE = 0x1F
+CMD_LARGE_FILE_TRANSFER_GET_NAME = 0x20
+CMD_FORMAT_DEVICE = 0x22
+CMD_RTC_EXPAND = 0x25
+CMD_DEV_PARAM_EXTEND = 0x27
+CMD_PUSH_MESSAGE_TO_DEVICE = 0xA1
+CMD_NOTIFY_DEVICE_APP_INFO = 0xD0
+CMD_SETTINGS_COMMUNICATION_MTU = 0xD1
+CMD_RECEIVE_SPEECH_CANCEL = 0xD2
+CMD_GET_DEVICE_CONFIG_INFO = 0xD9
+CMD_OTA_GET_DEVICE_UPDATE_FILE_INFO_OFFSET = 0xE1
+CMD_OTA_INQUIRE_DEVICE_IF_CAN_UPDATE = 0xE2
+CMD_OTA_SEND_FIRMWARE_UPDATE_BLOCK = 0xE5
+CMD_OTA_GET_DEVICE_REFRESH_FIRMWARE_STATUS = 0xE6
+CMD_OTA_NOTIFY_UPDATE_CONTENT_SIZE = 0xE8
+CMD_PHONE_NUMBER_PLAY_MODE = 0xF1
 
 OPCODE_NAMES = {
     value: name
@@ -540,3 +580,10 @@ def high_bass_attr(arg1: int, arg2: int) -> Attr:
     bytecode; read the value back with mask ``1<<11`` to identify them.
     """
     return Attr(ATTR_HIGH_AND_BASS, struct.pack(">ii", arg2, arg1))
+
+# Remaining vendor-canonical opcode names (reference.OPCODES).
+CMD_ADV_SETTINGS = 0xC0
+CMD_ADV_GET_INFO = 0xC1
+CMD_ADV_DEVICE_NOTIFY = 0xC2
+CMD_ADV_NOTIFY_SETTINGS = 0xC3
+CMD_ADV_DEV_REQUEST_OPERATION = 0xC4

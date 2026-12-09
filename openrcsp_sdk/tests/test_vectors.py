@@ -9,6 +9,8 @@ from pathlib import Path
 from openrcsp_sdk import dialect as D
 from openrcsp_sdk import jieli_auth as A
 from openrcsp_sdk import protocol as P
+from openrcsp_sdk import ota as OTA
+from openrcsp_sdk import reference as REF
 from openrcsp_sdk import qcy_jl_new as Q
 from openrcsp_sdk import rfcomm_l2cap as R
 from openrcsp_sdk import state as S
@@ -81,6 +83,59 @@ class GoldenVectorTests(unittest.TestCase):
         self.assertEqual(list(ep.freqs), ep_vec["expected_freqs"])
         self.assertEqual(len(ep.entries), len(ep_vec["expected_presets"]))
 
+    def test_reference_tables(self) -> None:
+        """The vendor snapshot (official JieLi SDKs) must match the module tables."""
+        ref = self.data["reference"]
+        self.assertEqual(ref["snapshot_version"], 1)
+        self.assertEqual(ref["opcode_count"], len(REF.OPCODES))
+        for hex_code, name in ref["opcodes"].items():
+            with self.subTest(opcode=hex_code):
+                self.assertEqual(REF.opcode_name(int(hex_code, 16)), name)
+        for code, name in ref["ota_opcodes"].items():
+            with self.subTest(ota=code):
+                self.assertEqual(REF.OTA_OPCODES[int(code)], name)
+        for code, name in ref["errors"].items():
+            with self.subTest(error=code):
+                self.assertEqual(REF.error_name(int(code)), name)
+        for flag, name in ref["chip_flags"].items():
+            with self.subTest(chip=flag):
+                self.assertEqual(REF.chip_name(int(flag)), name)
+        for value, name in ref["device_types"].items():
+            with self.subTest(device_type=value):
+                self.assertEqual(REF.device_type_name(int(value)), name)
+        for code, flag in ref["project_codes"].items():
+            with self.subTest(project_code=code):
+                self.assertEqual(REF.chip_flag_from_project_code(code), flag)
+        for group, size in ref["group_sizes"].items():
+            with self.subTest(group=group):
+                self.assertEqual(len(getattr(REF, group)), size)
+        for local, vendor in ref["local_aliases"].items():
+            with self.subTest(alias=local):
+                self.assertEqual(REF.local_alias(local), vendor)
+
+    def test_protocol_aliases_match_vendor_values(self) -> None:
+        """Every vendor-canonical opcode name must exist in protocol with that value."""
+        reverse_alias = {vendor: local for local, vendor in REF.LOCAL_ALIASES.items()}
+        for name, value in REF.OPCODE_VALUES.items():
+            local = reverse_alias.get(name, name)
+            with self.subTest(name=name, local=local):
+                self.assertTrue(hasattr(P, local), f"protocol.{local} missing")
+                self.assertEqual(getattr(P, local), value)
+        # historical names keep their values (backward compatibility)
+        for local, vendor in REF.LOCAL_ALIASES.items():
+            if hasattr(P, local) and vendor in REF.OPCODE_VALUES:
+                with self.subTest(local=local):
+                    self.assertEqual(getattr(P, local), REF.OPCODE_VALUES[vendor])
+
+    def test_vendor_table_integrity(self) -> None:
+        self.assertEqual(len(REF.OPCODES), len(set(REF.OPCODES.values())))
+        self.assertEqual(len(REF.ERRORS), len(set(REF.ERRORS)))
+        # the device under test: AC697x -> chip flag 4
+        self.assertEqual(REF.chip_name(4), "JL_CHIP_FLAG_697X_TWS_HEADSET")
+        # 0xFF is the app tunnel; 0xF0 is the vendor CMD_CUSTOM
+        self.assertEqual(REF.opcode_name(0xFF), "CMD_EXTRA_CUSTOM")
+        self.assertEqual(REF.opcode_name(0xF0), "CMD_CUSTOM")
+
     def test_adv_pushes(self) -> None:
         for vec in self.data["adv_pushes"]:
             with self.subTest(name=vec["name"]):
@@ -88,6 +143,75 @@ class GoldenVectorTests(unittest.TestCase):
         for vec in self.data.get("adv_info", []):
             with self.subTest(name=vec["name"]):
                 self.assertEqual(S.parse_adv_info(bytes.fromhex(vec["hex"])), vec["expected"])
+
+    def test_ota_vectors(self) -> None:
+        """OTA payload codecs + a full scripted device-driven update."""
+        v = self.data["ota"]
+        expected = {
+            "get_file_offset": P.CMD_OTA_GET_FILE_OFFSET,
+            "inquire": P.CMD_OTA_INQUIRE,
+            "enter": P.CMD_OTA_ENTER_UPDATE_MODE,
+            "exit": P.CMD_OTA_EXIT_UPDATE_MODE,
+            "send_block": P.CMD_OTA_FW_BLOCK,
+            "status": P.CMD_OTA_FW_STATUS,
+            "reboot": P.CMD_REBOOT_DEVICE,
+            "content_size": P.CMD_OTA_CONTENT_SIZE,
+        }
+        for name, opcode in v["opcodes"].items():
+            with self.subTest(opcode=name):
+                self.assertEqual(expected[name], opcode)
+
+        off = OTA.parse_file_offset(bytes.fromhex(v["get_file_offset_response"]["payload_hex"]))
+        self.assertEqual((off.offset, off.length),
+                         (v["get_file_offset_response"]["offset"],
+                          v["get_file_offset_response"]["length"]))
+        blk = OTA.parse_block_request(bytes.fromhex(v["send_block_request"]["payload_hex"]))
+        self.assertEqual((blk.offset, blk.length),
+                         (v["send_block_request"]["offset"], v["send_block_request"]["length"]))
+        done = OTA.parse_block_request(bytes.fromhex(v["send_block_complete"]["payload_hex"]))
+        self.assertTrue(done.is_complete)
+        cs = OTA.parse_content_size(bytes.fromhex(v["content_size"]["payload_hex"]))
+        self.assertEqual((cs.size, cs.progress),
+                         (v["content_size"]["size"], v["content_size"]["progress"]))
+        self.assertEqual(OTA.encode_reboot().hex(), v["reboot_payload_hex"])
+        self.assertEqual(OTA.parse_can_update(bytes.fromhex(v["inquire_response"]["payload_hex"])),
+                         v["inquire_response"]["can_update"])
+        for code, name in v["e2_errors"].items():
+            self.assertEqual(OTA.OTA_INQUIRE_ERRORS[int(code)], name)
+        for code, name in v["e6_errors"].items():
+            self.assertEqual(OTA.OTA_STATUS_ERRORS[int(code)], name)
+
+        # replay the recorded flow through the state machine
+        fw = bytes.fromhex(v["flow"]["firmware_hex"])
+        sm = OTA.OtaStateMachine(OTA.UpdateFile(fw))
+        steps = list(v["flow"]["steps"])
+        guard = 0
+        while steps:
+            guard += 1
+            self.assertLess(guard, 100)
+            step = steps.pop(0)
+            opcode = int(step["opcode"], 16)
+            payload = bytes.fromhex(step["payload_hex"])
+            if step["dir"] == "device":
+                if opcode == P.CMD_OTA_FW_BLOCK or opcode == P.CMD_OTA_CONTENT_SIZE:
+                    reply = sm.on_device_request(P.Frame(
+                        opcode=opcode, is_command=True, has_response=True,
+                        sn=1, payload=payload))
+                    if opcode == P.CMD_OTA_FW_BLOCK:
+                        self.assertIsNotNone(reply)
+                        self.assertEqual(reply.payload.hex(), steps[0]["payload_hex"])
+                        steps.pop(0)          # the host reply that follows in the flow
+                else:
+                    sm.on_response(P.Frame(opcode=opcode, is_command=False,
+                                           has_response=False, status=step.get("status", 0),
+                                           sn=1, payload=payload))
+            else:
+                request = sm.next_request()
+                self.assertIsNotNone(request, f"no request for step {step}")
+                self.assertEqual(request.opcode, opcode)
+                self.assertEqual(request.payload.hex(), step["payload_hex"])
+        self.assertTrue(sm.done, f"phase={sm.progress.phase} err={sm.progress.last_error}")
+        self.assertEqual(sm.progress.percent, 100)
 
     def test_rfcomm_l2cap_vectors(self) -> None:
         rf = self.data["rfcomm_l2cap"]
@@ -157,7 +281,7 @@ class GoldenVectorTests(unittest.TestCase):
         )
         self.assertEqual(
             selected.decode_response(
-                P.CMD_CUSTOM,
+                P.CMD_EXTRA_CUSTOM,
                 b"\x2f\x03" + bytes.fromhex(q["battery"]["hex"]),
                 st,
             ),

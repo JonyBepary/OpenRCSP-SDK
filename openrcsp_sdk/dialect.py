@@ -44,6 +44,9 @@ class DialectCapabilities:
     anc_scenes: Tuple[str, ...] = ()
     has_ldac: bool = False
     has_multipoint: bool = False
+    #: vendor chip flags this dialect is limited to (empty = any chip).
+    #: Values come from ``reference.CHIP_FLAGS`` (e.g. AC697x = 4).
+    chip_flags: Tuple[int, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -235,11 +238,22 @@ def registered_dialects() -> Tuple[Type[RcspDialect], ...]:
 
 
 def select_dialect(
-    target_info: Optional[Mapping[int, bytes]] = None, modalias: str = ""
+    target_info: Optional[Mapping[int, bytes]] = None,
+    modalias: str = "",
+    chip_flag: Optional[int] = None,
 ) -> RcspDialect:
-    """Instantiate the highest-priority dialect matching target_info/modalias."""
+    """Instantiate the highest-priority dialect matching target_info/modalias.
+
+    ``chip_flag`` (see ``reference.chip_flag_from_project_code``) additionally
+    filters dialects that declare ``capabilities.chip_flags``.  Dialects that
+    declare no flags stay eligible, so existing behaviour is unchanged.
+    """
     info = target_info or {}
     for cls in registered_dialects():
+        caps = getattr(cls, "capabilities", None)
+        declared = getattr(caps, "chip_flags", ()) if caps is not None else ()
+        if declared and chip_flag is not None and chip_flag not in declared:
+            continue
         if cls.matches(info, modalias=modalias):
             return cls()
     return DefaultRcspDialect()

@@ -1,4 +1,4 @@
-"""QCY JL_NEW (0xFF CMD_CUSTOM tunnel) protocol codec for JieLi 0x05D6 earbuds.
+"""QCY JL_NEW (0xFF CMD_EXTRA_CUSTOM tunnel) protocol codec for JieLi 0x05D6 earbuds.
 
 Verified against a live QCY MeloBuds N20 Pro (HT20S, VID 0x521C, PID 0x8079,
 Bluetooth 6.0 / LMP 0x0E, firmware 2.2.11) over Classic Bluetooth kernel
@@ -6,7 +6,7 @@ BTPROTO_RFCOMM channel 1 alongside A2DP audio (zero RcspAuth gate).
 
 On QCY JieLi models whose PID satisfies ``(pid & 0x80F0) == 0x8070``, standard
 ``0x07``/``0x08`` SysInfo ANC (attr 13) and EQ (attr 4) attributes are ignored
-and instead tunneled through RCSP ``CMD_CUSTOM`` (``0xFF``) frames carrying
+and instead tunneled through RCSP ``CMD_EXTRA_CUSTOM`` (``0xFF``) frames carrying
 QCY item TLV records ``[item_id, param_len, params...]``.
 """
 
@@ -21,7 +21,7 @@ from . import eq as eqmod
 from . import state as statemod
 from .dialect import DialectCapabilities, RcspDialect, RcspRequest, register_dialect
 from .protocol import (
-    CMD_CUSTOM,
+    CMD_EXTRA_CUSTOM,
     CMD_GET_ADV_INFO,
     CMD_NOTIFY_ADV_INFO,
     LTV_VID_AND_PID,
@@ -99,14 +99,14 @@ def is_qcy_jl_new_pid(pid: int) -> bool:
 
 
 def encode_read_payload(cmd_id: int) -> bytes:
-    """Build CMD_CUSTOM (0xFF) payload to read a QCY item via 0xFE 0x01 <cmd_id>."""
+    """Build CMD_EXTRA_CUSTOM (0xFF) payload to read a QCY item via 0xFE 0x01 <cmd_id>."""
     if not (0 <= cmd_id <= 0xFF):
         raise ValueError(f"QCY command id out of range: {cmd_id}")
     return bytes([QCY_CMD_READ_REQ, 0x01, cmd_id])
 
 
 def encode_write_payload(cmd_id: int, params: bytes) -> bytes:
-    """Build CMD_CUSTOM (0xFF) payload to write a QCY item [cmd_id, len, params...]."""
+    """Build CMD_EXTRA_CUSTOM (0xFF) payload to write a QCY item [cmd_id, len, params...]."""
     if cmd_id in FORBIDDEN_WRITE_CMDS:
         raise ValueError(f"Refusing forbidden QCY write command 0x{cmd_id:02X}")
     if not (0 <= cmd_id <= 0xFF):
@@ -117,17 +117,17 @@ def encode_write_payload(cmd_id: int, params: bytes) -> bytes:
 
 
 def encode_read_frame(cmd_id: int, sn: int = 0) -> bytes:
-    """Encode a full RCSP CMD_CUSTOM read frame (FE DC BA C0 FF ... EF)."""
-    return encode_command(CMD_CUSTOM, encode_read_payload(cmd_id), sn=sn, has_response=True)
+    """Encode a full RCSP CMD_EXTRA_CUSTOM read frame (FE DC BA C0 FF ... EF)."""
+    return encode_command(CMD_EXTRA_CUSTOM, encode_read_payload(cmd_id), sn=sn, has_response=True)
 
 
 def encode_write_frame(cmd_id: int, params: bytes, sn: int = 0) -> bytes:
-    """Encode a full RCSP CMD_CUSTOM write frame (FE DC BA C0 FF ... EF)."""
-    return encode_command(CMD_CUSTOM, encode_write_payload(cmd_id, params), sn=sn, has_response=True)
+    """Encode a full RCSP CMD_EXTRA_CUSTOM write frame (FE DC BA C0 FF ... EF)."""
+    return encode_command(CMD_EXTRA_CUSTOM, encode_write_payload(cmd_id, params), sn=sn, has_response=True)
 
 
 def decode_item(payload: bytes) -> Tuple[int, bytes]:
-    """Decode [cmd_id, param_len, params...] from a CMD_CUSTOM response or push payload."""
+    """Decode [cmd_id, param_len, params...] from a CMD_EXTRA_CUSTOM response or push payload."""
     if len(payload) < 2:
         raise ValueError(f"QCY item payload too short ({len(payload)} bytes)")
     cmd_id = payload[0]
@@ -485,7 +485,7 @@ _MODALIAS_VID_PID_RE = re.compile(r"v([0-9a-fA-F]{4})p([0-9a-fA-F]{4})")
 
 @register_dialect
 class QcyJlNewDialect(RcspDialect):
-    """QCY JL_NEW (0xFF CMD_CUSTOM tunnel) dialect for VID 0x521C / PID (x & 0x80F0) == 0x8070."""
+    """QCY JL_NEW (0xFF CMD_EXTRA_CUSTOM tunnel) dialect for VID 0x521C / PID (x & 0x80F0) == 0x8070."""
 
     name = "qcy-jl-new"
     capabilities = DialectCapabilities(
@@ -520,16 +520,16 @@ class QcyJlNewDialect(RcspDialect):
 
     def build_refresh_requests(self, state: statemod.DeviceState) -> List[RcspRequest]:
         return [
-            RcspRequest(CMD_CUSTOM, encode_read_payload(QCY_CMD_BATTERY), timeout=2.0),
-            RcspRequest(CMD_CUSTOM, encode_read_payload(QCY_CMD_ANC), timeout=2.0),
-            RcspRequest(CMD_CUSTOM, encode_read_payload(QCY_CMD_EQ_V2), timeout=2.0),
-            RcspRequest(CMD_CUSTOM, encode_read_payload(QCY_CMD_TONE_VOLUME), timeout=2.0),
+            RcspRequest(CMD_EXTRA_CUSTOM, encode_read_payload(QCY_CMD_BATTERY), timeout=2.0),
+            RcspRequest(CMD_EXTRA_CUSTOM, encode_read_payload(QCY_CMD_ANC), timeout=2.0),
+            RcspRequest(CMD_EXTRA_CUSTOM, encode_read_payload(QCY_CMD_EQ_V2), timeout=2.0),
+            RcspRequest(CMD_EXTRA_CUSTOM, encode_read_payload(QCY_CMD_TONE_VOLUME), timeout=2.0),
         ]
 
     def build_ensure_anc_requests(self, state: statemod.DeviceState) -> List[RcspRequest]:
         if state.anc_max > 0:
             return []
-        return [RcspRequest(CMD_CUSTOM, encode_read_payload(QCY_CMD_ANC), timeout=2.0)]
+        return [RcspRequest(CMD_EXTRA_CUSTOM, encode_read_payload(QCY_CMD_ANC), timeout=2.0)]
 
     def _decode_custom_item(self, payload: bytes) -> Dict[str, object]:
         if len(payload) < 2:
@@ -564,7 +564,7 @@ class QcyJlNewDialect(RcspDialect):
     def decode_response(
         self, opcode: int, payload: bytes, state: statemod.DeviceState
     ) -> Dict[str, object]:
-        if opcode == CMD_CUSTOM:
+        if opcode == CMD_EXTRA_CUSTOM:
             return self._decode_custom_item(payload)
         if opcode == CMD_GET_ADV_INFO and payload:
             return statemod.parse_adv_info(payload)
@@ -573,7 +573,7 @@ class QcyJlNewDialect(RcspDialect):
     def decode_push(
         self, frame: Frame, state: statemod.DeviceState
     ) -> Dict[str, object]:
-        if frame.opcode == CMD_CUSTOM:
+        if frame.opcode == CMD_EXTRA_CUSTOM:
             return self._decode_custom_item(frame.payload)
         if frame.opcode == CMD_NOTIFY_ADV_INFO:
             return statemod.parse_adv_push(frame.payload)
@@ -612,7 +612,7 @@ class QcyJlNewDialect(RcspDialect):
             raise ValueError(f"Unknown ANC mode {mode!r}; expected 0=off, 1=anc, 2=transparency")
         return [
             RcspRequest(
-                CMD_CUSTOM,
+                CMD_EXTRA_CUSTOM,
                 encode_write_payload(QCY_CMD_ANC, setting.encode()),
                 timeout=2.5,
             )
@@ -635,20 +635,20 @@ class QcyJlNewDialect(RcspDialect):
             eq_v2 = QcyEqV2.custom(eqmod.preset_gains(p))
         else:
             raise KeyError(f"Unknown EQ preset {p}")
-        return [RcspRequest(CMD_CUSTOM, encode_write_payload(QCY_CMD_EQ_V2, eq_v2.encode()))]
+        return [RcspRequest(CMD_EXTRA_CUSTOM, encode_write_payload(QCY_CMD_EQ_V2, eq_v2.encode()))]
 
     def build_set_eq_gains(
         self, gains: Sequence[int], state: statemod.DeviceState
     ) -> List[RcspRequest]:
         eq_v2 = QcyEqV2.custom([float(g) for g in gains])
-        return [RcspRequest(CMD_CUSTOM, encode_write_payload(QCY_CMD_EQ_V2, eq_v2.encode()))]
+        return [RcspRequest(CMD_EXTRA_CUSTOM, encode_write_payload(QCY_CMD_EQ_V2, eq_v2.encode()))]
 
     def build_set_volume(
         self, volume: int, state: statemod.DeviceState
     ) -> List[RcspRequest]:
         return [
             RcspRequest(
-                CMD_CUSTOM,
+                CMD_EXTRA_CUSTOM,
                 encode_write_payload(
                     QCY_CMD_TONE_VOLUME,
                     encode_tone_volume(volume, max_vol=self._tone_vol_max),

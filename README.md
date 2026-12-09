@@ -87,3 +87,43 @@ openrcsp-cli eq-apply 00:11:22:33:44:55 --preset 4
 ## Disclaimer
 
 OpenRCSP-SDK is an independent, clean-room interoperability project and is **not affiliated with, endorsed by, or associated with** Zhuhai JieLi Technology, HOCO, or any earbud manufacturer.
+
+## Vendor reference tables
+
+`openrcsp_sdk/reference.py` carries the protocol tables extracted from the
+**official** JieLi SDKs (Android/iOS `JL_Bluetooth` and `JL_OTA`), with the full
+snapshot committed at `spec/jieli_reference.json`:
+
+* `OPCODES` / `OPCODE_VALUES` — all 70 RCSP opcodes, vendor-canonical names
+* `ATTR_TYPES`, `SYS_INFO_ATTRS` (55), `SYS_INFO_FUNCTIONS`, `ADV_TYPES`,
+  `FUNCTION_CMDS` (35), `FIXED_LEN_TYPES`, `HOST_ATTR_TYPES`, `KEY_FUNC_IDS`
+* `ERRORS` (72) + `describe_status()` for human-readable status codes
+* `CHIP_FLAGS` (16), `DEVICE_TYPES`, `chip_flag_from_project_code()`
+* `OTA_OPCODES` (20), `OTA_ERRORS`, `OTA_STATE_CODES`
+* `LOCAL_ALIASES` / `NAME_COLLISIONS` — how OpenRCSP's historical names map to
+  the vendor spellings (`0xFF` = vendor `CMD_EXTRA_CUSTOM`, but `CMD_CUSTOM`
+  stays `0xFF` for compatibility; `0xF0` is `CMD_APP_CUSTOM`)
+
+```python
+from openrcsp_sdk import reference as R
+R.opcode_name(0x07)                       # 'CMD_GET_SYS_INFO'
+R.describe_status(4097)                   # 'status=0x1001 SUB_ERR_PARAMETER'
+R.chip_flag_from_project_code('jl_sdk_ac697_publish')   # 4 (AC697x)
+```
+
+Regenerate from decompiled vendor sources with `spec/tools/gen_reference.py`
+(provenance and artifact versions are recorded in `VENDOR_SOURCES`).
+
+### Firmware update (OTA)
+
+`openrcsp_sdk/ota.py` implements the device-driven `0xE1–0xE8` update flow
+(pulled blocks, file-flag inquire, status polling, reboot) with vendor error
+mapping, plus `OtaStateMachine` — a transport-agnostic driver you feed frames:
+
+```python
+from openrcsp_sdk import ota
+sm = ota.OtaStateMachine(ota.UpdateFile(path="/path/firmware.bin"))
+```
+
+Golden vectors (`spec/test_vectors.json → ota`) cover every payload format and a
+full scripted update; `tests/test_ota.py` runs an end-to-end fake device.

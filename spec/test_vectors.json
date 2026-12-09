@@ -1,0 +1,342 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "name": "get_target_info_cmd",
+      "is_command": true,
+      "opcode": "0x03",
+      "sn": 1,
+      "payload_hex": "ffffffff00",
+      "frame_hex": "fedcbac003000601ffffffff00ef"
+    },
+    {
+      "name": "get_sys_info_cmd",
+      "is_command": true,
+      "opcode": "0x07",
+      "sn": 2,
+      "payload_hex": "ff00002010",
+      "frame_hex": "fedcbac007000602ff00002010ef"
+    },
+    {
+      "name": "set_sys_info_anc",
+      "is_command": true,
+      "opcode": "0x08",
+      "sn": 3,
+      "payload_hex": "ff0a0d014000400020002000",
+      "frame_hex": "fedcbac008000d03ff0a0d014000400020002000ef"
+    },
+    {
+      "name": "update_sys_info_push",
+      "is_command": true,
+      "opcode": "0x09",
+      "sn": 4,
+      "payload_hex": "ff020053",
+      "frame_hex": "fedcbac009000504ff020053ef"
+    },
+    {
+      "name": "set_adv_info_cmd",
+      "is_command": true,
+      "opcode": "0xc0",
+      "sn": 5,
+      "payload_hex": "020401",
+      "frame_hex": "fedcbac0c0000405020401ef"
+    },
+    {
+      "name": "notify_adv_info_cmd",
+      "is_command": true,
+      "opcode": "0xc2",
+      "sn": 6,
+      "payload_hex": "0200c5",
+      "frame_hex": "fedcbac0c20004060200c5ef"
+    },
+    {
+      "name": "request_adv_op_cmd",
+      "is_command": true,
+      "opcode": "0xc4",
+      "sn": 7,
+      "payload_hex": "01",
+      "frame_hex": "fedcbac0c400020701ef"
+    },
+    {
+      "name": "reboot_cmd",
+      "is_command": true,
+      "opcode": "0xe7",
+      "sn": 8,
+      "payload_hex": "00",
+      "frame_hex": "fedcbac0e700020800ef"
+    },
+    {
+      "name": "xm_opcode_resp",
+      "is_command": false,
+      "opcode": "0x01",
+      "sn": 9,
+      "payload_hex": "aabb",
+      "frame_hex": "fedcba00010005000901aabbef",
+      "status": 0,
+      "xm_opcode": 1
+    },
+    {
+      "name": "error_status_resp",
+      "is_command": false,
+      "opcode": "0x08",
+      "sn": 10,
+      "payload_hex": "",
+      "frame_hex": "fedcba00080002030aef",
+      "status": 3
+    }
+  ],
+  "stream_reassembly": [
+    {
+      "name": "split_mid_header_and_body",
+      "chunks_hex": [
+        "fedcbac0",
+        "03000601",
+        "ffffffff00ef"
+      ],
+      "expected_frames_hex": [
+        "fedcbac003000601ffffffff00ef"
+      ]
+    },
+    {
+      "name": "garbage_prefix_and_concatenated",
+      "chunks_hex": [
+        "deadbeeffedcbac003000601ffffffff00effedcbac0e700020200ef"
+      ],
+      "expected_frames_hex": [
+        "fedcbac003000601ffffffff00ef",
+        "fedcbac0e700020200ef"
+      ]
+    },
+    {
+      "name": "bad_end_flag_recovery",
+      "chunks_hex": [
+        "fedcbac003000601ffffffff00aafedcbac0e700020200ef"
+      ],
+      "expected_frames_hex": [
+        "fedcbac0e700020200ef"
+      ]
+    }
+  ],
+  "rcsp_auth": {
+    "auth_key_hex": "06775f87918dd423005df1d8cf0c142b",
+    "auth_addr_hex": "112233332211",
+    "reset_auth_hex": "fedcbac00600020001ef",
+    "pass_hex": "0270617373",
+    "vectors": [
+      {
+        "challenge_hex": "abb2cdc69bb454110e827441213ddc87",
+        "response_hex": "61721f97c869523ccce093d7f849ca02"
+      },
+      {
+        "challenge_hex": "67c6697351ff4aec29cdbaabf2fbe346",
+        "response_hex": "023a02126fa284879236e9da27ba0b8d"
+      },
+      {
+        "challenge_hex": "1439e36f5cb18111a44538232a5f9ee5",
+        "response_hex": "f050c81c51dea64adbc55ae692729b0c"
+      },
+      {
+        "challenge_hex": "000102030405060708090a0b0c0d0e0f",
+        "response_hex": "e5807e887bde07630b4d0e715b3e8991"
+      },
+      {
+        "challenge_hex": "7cc254f800112233445566778899c99a",
+        "response_hex": "e86b7f5608043579d40d3e576e54673b"
+      }
+    ],
+    "sequence": [
+      {
+        "dir": "host->dev",
+        "raw_hex": "fedcbac00600020001ef",
+        "note": "auth reset"
+      },
+      {
+        "dir": "host->dev",
+        "prefix_hex": "00",
+        "len": 17,
+        "note": "host_challenge[16]"
+      },
+      {
+        "dir": "dev->host",
+        "prefix_hex": "01",
+        "len": 17,
+        "note": "E1(host_challenge)[16]"
+      },
+      {
+        "dir": "host->dev",
+        "raw_hex": "0270617373",
+        "note": "pass"
+      },
+      {
+        "dir": "dev->host",
+        "prefix_hex": "00",
+        "len": 17,
+        "note": "device_challenge[16]"
+      },
+      {
+        "dir": "host->dev",
+        "prefix_hex": "01",
+        "len": 17,
+        "note": "E1(device_challenge)[16]"
+      },
+      {
+        "dir": "dev->host",
+        "raw_hex": "0270617373",
+        "note": "pass (unlocked)"
+      }
+    ]
+  },
+  "voice_modes": [
+    {
+      "name": "off",
+      "mode": 0,
+      "left_max": 16384,
+      "right_max": 16384,
+      "left_cur": 0,
+      "right_cur": 0,
+      "hex": "004000400000000000"
+    },
+    {
+      "name": "anc_mid",
+      "mode": 1,
+      "left_max": 16384,
+      "right_max": 16384,
+      "left_cur": 8192,
+      "right_cur": 8192,
+      "hex": "014000400020002000"
+    },
+    {
+      "name": "transparency_full",
+      "mode": 2,
+      "left_max": 16384,
+      "right_max": 16384,
+      "left_cur": 16384,
+      "right_cur": 16384,
+      "hex": "024000400040004000"
+    }
+  ],
+  "eq_values": [
+    {
+      "name": "classic_static",
+      "mode": 1,
+      "dynamic": false,
+      "gains": [
+        0,
+        8,
+        8,
+        4,
+        0,
+        0,
+        0,
+        0,
+        2,
+        2
+      ],
+      "hex": "0100080804000000000202"
+    },
+    {
+      "name": "custom_static_9",
+      "mode": 9,
+      "dynamic": false,
+      "gains": [
+        -12,
+        -6,
+        0,
+        3,
+        6,
+        12,
+        4,
+        -2,
+        -8,
+        1
+      ],
+      "hex": "09f4fa0003060c04fef801"
+    },
+    {
+      "name": "dynamic_mode_6",
+      "mode": 6,
+      "dynamic": true,
+      "gains": [
+        -3,
+        6,
+        -3,
+        3,
+        -2,
+        0,
+        4,
+        7,
+        9,
+        10
+      ],
+      "hex": "860afd06fd03fe000407090a"
+    }
+  ],
+  "eq_preset": {
+    "hex": "0a001f003e007d00fa01f403e807d00fa01f403e800000000000000000000000",
+    "expected_freqs": [
+      31,
+      62,
+      125,
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000,
+      16000
+    ],
+    "expected_presets": [
+      {
+        "mode": 0,
+        "dynamic": false,
+        "gains": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "adv_pushes": [
+    {
+      "name": "battery_69_discharging",
+      "hex": "020045",
+      "expected": {
+        "Battery": 69,
+        "Charging": false
+      }
+    },
+    {
+      "name": "battery_83_charging",
+      "hex": "0200d3",
+      "expected": {
+        "Battery": 83,
+        "Charging": true
+      }
+    }
+  ],
+  "rfcomm_l2cap": {
+    "crc8": [
+      {
+        "data_hex": "0bff",
+        "fcs_hex": "f4"
+      },
+      {
+        "data_hex": "033f01",
+        "fcs_hex": "d3"
+      }
+    ],
+    "uih_without_credit_hex": "0bef09fedcbaefe8",
+    "uih_with_credit_hex": "0bff0907fedcbaeff4",
+    "mcc_pn_hex": "03ef15831102f00000f303000702",
+    "mcc_msc_hex": "03ef09e305098c02",
+    "mcc_test_hex": "03ef0d230970696e6702"
+  }
+}

@@ -76,9 +76,11 @@ openrcsp-cli eq-apply 00:11:22:33:44:55 --preset 4
 
 ---
 
-## Protocol Specification
+## Protocol Specification & Golden Test Vectors
 
-See **[PROTOCOL.md](PROTOCOL.md)** for the full wire-level specification (frame layout, opcodes, `0x07`/`0x08` settings TLVs, `VoiceMode` ANC/Transparency encoding, `RcspAuth` E1 derivation, and verified HCI captures).
+- **[PROTOCOL.md](PROTOCOL.md)** — Wire-level specification (frame layout, opcodes, `0x07`/`0x08` settings TLVs, `VoiceMode` ANC/Transparency encoding, `RcspAuth` E1 derivation, and verified HCI captures).
+- **[spec/test_vectors.json](spec/test_vectors.json)** — Language-agnostic hex test vectors for frame codecs, `FrameDecoder` reassembly, `RcspAuth` E1, `VoiceMode`, `EqValue`/`EqPreset`, `0xC2` ADV pushes, and RFCOMM/L2CAP framing.
+- **[skills/openrcsp-sdk/SKILL.md](skills/openrcsp-sdk/SKILL.md)** — Agent skill documenting hardware invariants and the Rust porting playbook.
 
 ---
 

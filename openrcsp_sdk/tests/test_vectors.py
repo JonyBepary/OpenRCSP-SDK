@@ -1,0 +1,99 @@
+"""Validate language-agnostic golden vectors in spec/test_vectors.json."""
+
+from __future__ import annotations
+
+import json
+import unittest
+from pathlib import Path
+
+from openrcsp_sdk import jieli_auth as A
+from openrcsp_sdk import protocol as P
+from openrcsp_sdk import rfcomm_l2cap as R
+from openrcsp_sdk import state as S
+
+VECTORS_PATH = Path(__file__).resolve().parents[2] / "spec" / "test_vectors.json"
+
+
+class GoldenVectorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.data = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
+
+    def test_frames_roundtrip(self) -> None:
+        for vec in self.data["frames"]:
+            with self.subTest(name=vec["name"]):
+                raw = bytes.fromhex(vec["frame_hex"])
+                frame = P.decode_frame(raw)
+                self.assertEqual(frame.is_command, vec["is_command"])
+                self.assertEqual(frame.opcode, int(vec["opcode"], 16))
+                self.assertEqual(frame.sn, vec["sn"])
+                self.assertEqual(frame.payload.hex(), vec["payload_hex"])
+                if "status" in vec:
+                    self.assertEqual(frame.status, vec["status"])
+                if "xm_opcode" in vec:
+                    self.assertEqual(frame.xm_opcode, vec["xm_opcode"])
+                self.assertEqual(frame.encode().hex(), vec["frame_hex"])
+
+    def test_stream_reassembly(self) -> None:
+        for vec in self.data["stream_reassembly"]:
+            with self.subTest(name=vec["name"]):
+                dec = P.FrameDecoder()
+                out = []
+                for chunk in vec["chunks_hex"]:
+                    out.extend(f.encode().hex() for f in dec.feed(bytes.fromhex(chunk)))
+                self.assertEqual(out, vec["expected_frames_hex"])
+
+    def test_rcsp_auth_vectors(self) -> None:
+        auth = self.data["rcsp_auth"]
+        self.assertEqual(A.AUTH_KEY.hex(), auth["auth_key_hex"])
+        self.assertEqual(A.AUTH_ADDR.hex(), auth["auth_addr_hex"])
+        self.assertEqual(A.RESET_AUTH.hex(), auth["reset_auth_hex"])
+        self.assertEqual(A.PASS.hex(), auth["pass_hex"])
+        for vec in auth["vectors"]:
+            with self.subTest(challenge=vec["challenge_hex"]):
+                got = A.jieli_auth(bytes.fromhex(vec["challenge_hex"])).hex()
+                self.assertEqual(got, vec["response_hex"])
+
+    def test_voice_modes(self) -> None:
+        for vec in self.data["voice_modes"]:
+            with self.subTest(name=vec["name"]):
+                vm = P.VoiceMode.decode(bytes.fromhex(vec["hex"]))
+                self.assertEqual(vm.mode, vec["mode"])
+                self.assertEqual(vm.left_max, vec["left_max"])
+                self.assertEqual(vm.right_max, vec["right_max"])
+                self.assertEqual(vm.left_cur, vec["left_cur"])
+                self.assertEqual(vm.right_cur, vec["right_cur"])
+                self.assertEqual(vm.encode().hex(), vec["hex"])
+
+    def test_eq_values_and_preset(self) -> None:
+        for vec in self.data["eq_values"]:
+            with self.subTest(name=vec["name"]):
+                ev = P.EqValue.decode(bytes.fromhex(vec["hex"]))
+                self.assertEqual(ev.mode, vec["mode"])
+                self.assertEqual(ev.dynamic, vec["dynamic"])
+                self.assertEqual(list(ev.gains), vec["gains"])
+                self.assertEqual(ev.encode().hex(), vec["hex"])
+
+        ep_vec = self.data["eq_preset"]
+        ep = P.EqPreset.decode(bytes.fromhex(ep_vec["hex"]))
+        self.assertEqual(list(ep.freqs), ep_vec["expected_freqs"])
+        self.assertEqual(len(ep.entries), len(ep_vec["expected_presets"]))
+
+    def test_adv_pushes(self) -> None:
+        for vec in self.data["adv_pushes"]:
+            with self.subTest(name=vec["name"]):
+                self.assertEqual(S.parse_adv_push(bytes.fromhex(vec["hex"])), vec["expected"])
+
+    def test_rfcomm_l2cap_vectors(self) -> None:
+        rf = self.data["rfcomm_l2cap"]
+        for vec in rf["crc8"]:
+            got = f"{R.crc8(bytes.fromhex(vec['data_hex'])):02x}"
+            self.assertEqual(got, vec["fcs_hex"])
+        link = R.L2capRfcomm("00:11:22:33:44:55")
+        self.assertEqual(link._parse_uih(bytes.fromhex(rf["uih_without_credit_hex"])), b"\xfe\xdc\xba\xef")
+        self.assertEqual(link._parse_uih(bytes.fromhex(rf["uih_with_credit_hex"])), b"\xfe\xdc\xba\xef")
+        self.assertEqual(link.tx_credits, 7)
+
+
+if __name__ == "__main__":
+    unittest.main()
